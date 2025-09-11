@@ -36,30 +36,31 @@ Job* find_job(int job_id) {
 }
 
 void update_jobs(void) {
-    for (int i = 0; i < job_count; i++) {
+    int i = 0;
+    while (i < job_count) {
         int status;
         pid_t result = waitpid(jobs[i].pid, &status, WNOHANG | WUNTRACED | WCONTINUED);
-        
         if (result > 0) {
             if (WIFEXITED(status)) {
                 printf("%s with pid %d exited normally\n", jobs[i].command, jobs[i].pid);
                 remove_job(jobs[i].pid);
-                i--; // Adjust index after removal
+                continue; // Don't increment i
             } else if (WIFSIGNALED(status)) {
                 printf("%s with pid %d exited abnormally\n", jobs[i].command, jobs[i].pid);
                 remove_job(jobs[i].pid);
-                i--; // Adjust index after removal
+                continue;
             } else if (WIFSTOPPED(status)) {
                 strcpy(jobs[i].state, "Stopped");
             } else if (WIFCONTINUED(status)) {
                 strcpy(jobs[i].state, "Running");
             }
+        } else if (result == -1 && errno == ECHILD) {
+            // Child doesn't exist anymore
+            remove_job(jobs[i].pid);
+            continue;
         }
+        i++;
     }
 }
 
-int cmpfunc(const void *a, const void *b) {
-    Job *jobA = (Job *)a;
-    Job *jobB = (Job *)b;
-    return strcmp(jobA->command, jobB->command);
-}
+

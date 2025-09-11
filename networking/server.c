@@ -1,167 +1,3 @@
-// // #include <stdio.h>
-// // #include <stdlib.h>
-// // #include <string.h>
-// // #include <unistd.h>
-// // #include <arpa/inet.h>
-// // #include "sham.h"
-
-// // #define PORT 8080
-
-// // int main() {
-// //     int sockfd;
-// //     struct sockaddr_in server_addr, client_addr;
-// //     socklen_t addr_len = sizeof(client_addr);
-// //     Packet pkt, resp;
-
-// //     // Create UDP socket
-// //     if ((sockfd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
-// //         perror("socket failed");
-// //         exit(EXIT_FAILURE);
-// //     }
-
-// //     // Bind to port
-// //     memset(&server_addr, 0, sizeof(server_addr));
-// //     server_addr.sin_family = AF_INET;
-// //     server_addr.sin_addr.s_addr = INADDR_ANY;
-// //     server_addr.sin_port = htons(PORT);
-
-// //     if (bind(sockfd, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0) {
-// //         perror("bind failed");
-// //         exit(EXIT_FAILURE);
-// //     }
-
-// //     printf("Server listening on port %d...\n", PORT);
-
-// //     // Step 1: Receive SYN from client
-// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
-// //     if (pkt.flags & SYN) {
-// //         printf("Received SYN with seq=%u\n", pkt.seq_num);
-
-// //         // Step 2: Send SYN+ACK
-// //         resp.seq_num = 100;               // Server’s initial seq
-// //         resp.ack_num = pkt.seq_num + 1;
-// //         resp.flags = SYN | ACK;
-// //         resp.window_size = 0;
-
-// //         sendto(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&client_addr, addr_len);
-// //         printf("Sent SYN+ACK with seq=%u, ack=%u\n", resp.seq_num, resp.ack_num);
-// //     }
-
-// //     // Step 3: Receive final ACK
-// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
-// //     if ((pkt.flags & ACK) && pkt.ack_num == resp.seq_num + 1) {
-// //         printf("Received final ACK. Connection established!\n");
-// //     }
-
-// //     // ==== Termination phase ====
-
-// //     // Step 4: Receive FIN from client
-// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
-// //     if (pkt.flags & FIN) {
-// //         printf("Received FIN with seq=%u\n", pkt.seq_num);
-
-// //         // Step 5: Send ACK for FIN
-// //         resp.seq_num = pkt.ack_num;     // continue sequencing
-// //         resp.ack_num = pkt.seq_num + 1; // Ack the FIN
-// //         resp.flags = ACK;
-// //         resp.window_size = 0;
-
-// //         sendto(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&client_addr, addr_len);
-// //         printf("Sent ACK for FIN, ack=%u\n", resp.ack_num);
-
-// //         // Step 6: Send server's own FIN
-// //         resp.seq_num = 200;              // Server’s FIN seq number
-// //         resp.ack_num = pkt.seq_num + 1;  
-// //         resp.flags = FIN;
-// //         sendto(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&client_addr, addr_len);
-// //         printf("Sent FIN with seq=%u\n", resp.seq_num);
-// //     }
-
-// //     // Step 7: Receive final ACK from client
-// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
-// //     if ((pkt.flags & ACK)) {
-// //         printf("Received final ACK. Connection closed.\n");
-// //     }
-
-// //     close(sockfd);
-// //     return 0;
-// // }
-
-// #include "sham.h"
-// #include <stdio.h>
-// #include <stdlib.h>
-// #include <string.h>
-// #include <unistd.h>
-// #include <arpa/inet.h>
-
-// #define SERVER_PORT 8080
-
-// int main() {
-//     int sockfd;
-//     struct sockaddr_in server_addr, client_addr;
-//     socklen_t addr_len = sizeof(client_addr);
-
-//     sockfd = socket(AF_INET, SOCK_DGRAM, 0);
-//     if (sockfd < 0) {
-//         perror("Socket creation failed");
-//         exit(EXIT_FAILURE);
-//     }
-
-//     memset(&server_addr, 0, sizeof(server_addr));
-//     server_addr.sin_family = AF_INET;
-//     server_addr.sin_port = htons(SERVER_PORT);
-//     server_addr.sin_addr.s_addr = INADDR_ANY;
-
-//     if (bind(sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
-//         perror("Bind failed");
-//         close(sockfd);
-//         exit(EXIT_FAILURE);
-//     }
-
-//     printf("Server listening on port %d...\n", SERVER_PORT);
-
-//     FILE *fp = fopen("received.txt", "wb");
-//     if (!fp) {
-//         perror("File open failed");
-//         exit(EXIT_FAILURE);
-//     }
-
-//     int expected_seq = 0;
-
-//     while (1) {
-//         Packet pkt;
-//         int n = recvfrom(sockfd, &pkt, sizeof(Packet), 0,
-//                          (struct sockaddr *)&client_addr, &addr_len);
-//         if (n <= 0) continue;
-
-//         if (pkt.size == 0) {
-//             printf("End of transmission\n");
-//             break;
-//         }
-
-//         if (pkt.seq_num == expected_seq) {
-//             fwrite(pkt.data, 1, pkt.size, fp);
-//             printf("Received packet %d\n", pkt.seq_num);
-//             expected_seq++;
-//         } else {
-//             printf("Out of order: got %d, expected %d\n",
-//                    pkt.seq_num, expected_seq);
-//         }
-
-//         // Send ACK for last received in order
-//         Packet ack;
-//         memset(&ack, 0, sizeof(ack));
-//         ack.is_ack = 1;
-//         ack.ack_num = expected_seq - 1;
-//         sendto(sockfd, &ack, sizeof(Packet), 0,
-//                (struct sockaddr *)&client_addr, addr_len);
-//     }
-
-//     fclose(fp);
-//     close(sockfd);
-//     return 0;
-// }
-
 #include "server.h"
 #include <signal.h>
 
@@ -329,6 +165,8 @@ void finalize_file_transfer(struct server_context *ctx) {
 
 int handle_chat_mode(struct server_context *ctx) {
     printf("Server running in chat mode. Type /quit to exit.\n");
+    printf("You: ");
+    fflush(stdout);
     
     fd_set read_fds;
     struct timeval timeout;
@@ -351,14 +189,16 @@ int handle_chat_mode(struct server_context *ctx) {
                 int bytes = sham_receive_data(&ctx->conn, ctx->chat_buffer, sizeof(ctx->chat_buffer) - 1);
                 if (bytes > 0) {
                     ctx->chat_buffer[bytes] = '\0';
-                    printf("Client: %s\n", ctx->chat_buffer);
+                    
+                    // Use the helper function to display the client message
+                    display_client_message(ctx, ctx->chat_buffer);
                     
                     if (strncmp(ctx->chat_buffer, "/quit", 5) == 0) {
                         printf("Client initiated disconnect.\n");
                         break;
                     }
                 } else if (bytes < 0) {
-                    printf("Client disconnected.\n");
+                    printf("\rClient disconnected.\n");
                     break;
                 }
             }
@@ -370,10 +210,37 @@ int handle_chat_mode(struct server_context *ctx) {
                     input_buffer[strcspn(input_buffer, "\n")] = '\0';
                     
                     if (strcmp(input_buffer, "/quit") == 0) {
+                        printf("Sending quit message to client...\n");
                         send_chat_message(ctx, "/quit");
                         break;
-                    } else {
-                        send_chat_message(ctx, input_buffer);
+                    } else if (strlen(input_buffer) > 0) {
+                        // Use our improved send_chat_message function
+                        int result = send_chat_message(ctx, input_buffer);
+                        
+                        if (result > 0) {
+                            printf("Message sent.\n");
+                        } else {
+                            // Try one more direct method as backup
+                            struct sham_packet direct_packet = create_packet(
+                                ctx->conn.seq_num, 
+                                ctx->conn.ack_num, 
+                                0,
+                                ctx->conn.recv_window_size, 
+                                input_buffer, 
+                                strlen(input_buffer)
+                            );
+                            
+                            sendto(ctx->conn.sockfd, &direct_packet, 
+                                  sizeof(struct sham_header) + strlen(input_buffer),
+                                  0, 
+                                  (struct sockaddr*)&ctx->conn.peer_addr, 
+                                  ctx->conn.peer_len);
+                                  
+                            printf("Message sent.\n");
+                        }
+                        
+                        printf("You: ");
+                        fflush(stdout);
                     }
                 }
             }
@@ -386,8 +253,59 @@ int handle_chat_mode(struct server_context *ctx) {
     return 0;
 }
 
+// Helper function to display client messages
+void display_client_message(struct server_context *ctx, const char *message) {
+    // Save cursor position
+    printf("\033[s");
+    
+    // Clear the current line completely
+    printf("\r\033[K");
+    
+    // Print the message with enhanced visibility
+    printf("\033[1;36mClient said: %s\033[0m\n", message);
+    
+    // Print the prompt again
+    printf("You: ");
+    
+    // Make sure it's displayed immediately
+    fflush(stdout);
+}
+
 int send_chat_message(struct server_context *ctx, const char *message) {
-    return sham_send_data(&ctx->conn, message, strlen(message));
+    // Create a direct packet to ensure message delivery
+    struct sham_packet data_packet = create_packet(
+        ctx->conn.seq_num, 
+        ctx->conn.ack_num, 
+        0,
+        ctx->conn.recv_window_size, 
+        message, 
+        strlen(message)
+    );
+    
+    // Send the packet directly
+    int send_result = send_packet(&ctx->conn, &data_packet);
+    
+    if (send_result < 0) {
+        // Fall back to regular send method
+        int ret = sham_send_data(&ctx->conn, message, strlen(message));
+        
+        // Retry with increasing delays if needed
+        if (ret <= 0) {
+            for (int i = 1; i <= 3; i++) {
+                usleep(100000 * i);  // Increasing delays: 100ms, 200ms, 300ms
+                ret = sham_send_data(&ctx->conn, message, strlen(message));
+                if (ret > 0) break;
+            }
+        }
+        
+        return ret;
+    }
+    
+    // Update sequence number
+    ctx->conn.seq_num += strlen(message);
+    ctx->conn.last_byte_sent += strlen(message);
+    
+    return strlen(message);
 }
 
 int process_chat_input(struct server_context *ctx) {

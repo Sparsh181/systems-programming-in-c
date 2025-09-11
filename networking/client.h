@@ -41,6 +41,7 @@ long get_file_size(const char *filename);
 int handle_chat_mode(struct client_context *ctx);
 int process_chat_input(struct client_context *ctx);
 int send_chat_message(struct client_context *ctx, const char *message);
+void display_server_message(struct client_context *ctx, const char *message);
 int handle_quit_command(struct client_context *ctx);
 
 // Connection management

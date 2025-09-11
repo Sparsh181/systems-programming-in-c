@@ -1,36 +1,3 @@
-// // packet.h
-// #ifndef SHAM_H
-// #define SHAM_H
-
-// #include <stdint.h>
-
-// #define SYN 0x1
-// #define ACK 0x2
-// #define FIN 0x4
-
-
-// #define PAYLOAD_SIZE 1024
-// #define WINDOW_SIZE 5
-// #define TIMEOUT_SEC 2
-
-
-
-// typedef struct {
-//     int seq_num;
-//     int ack_num;
-//     int is_ack;
-//     int size;                  // actual data size
-//     char data[PAYLOAD_SIZE];   // payload
-// } Packet;
-
-// typedef struct {
-//     Packet packet;
-//     int sent;       // has been sent?
-//     int acked;      // has been acknowledged?
-// } DataPacket;
-
-// #endif
-
 #ifndef SHAM_H
 #define SHAM_H
 

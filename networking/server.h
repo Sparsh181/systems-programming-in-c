@@ -46,6 +46,9 @@ int setup_server_socket(int port);
 void setup_signal_handlers(void);
 void cleanup_and_exit(int sig);
 
+// Display functions
+void display_client_message(struct server_context *ctx, const char *message);
+
 // Logging functions specific to server
 void log_server_event(struct server_context *ctx, const char *format, ...);
 
