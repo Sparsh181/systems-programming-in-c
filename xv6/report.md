@@ -30,41 +30,41 @@ Used a red-black tree data structure to efficiently sort processes by vruntime
 Performance Comparison
 To compare the performance of these three scheduling policies, we set up a benchmark with multiple processes with varying CPU and I/O requirements and measured their waiting and turnaround times. All tests were performed with processes restricted to a single CPU core.
 
-
 SUMMARY STATISTICS:
 -------------------
 Overall Averages:
-  Average Wait Time:       60 ticks
+  Average Wait Time:       64 ticks
   Average Running Time:    0 ticks
-  Average Turnaround Time: 60 ticks
+  Average Turnaround Time: 64 ticks
 
 CPU-bound Process Averages:
-  Average Wait Time:       11 ticks
+  Average Wait Time:       16 ticks
   Average Running Time:    0 ticks
-  Average Turnaround Time: 11 ticks
+  Average Turnaround Time: 16 ticks
 
 IO-bound Process Averages:
-  Average Wait Time:       108 ticks
+  Average Wait Time:       113 ticks
   Average Running Time:    0 ticks
-  Average Turnaround Time: 108 ticks
+  Average Turnaround Time: 113 ticks
 
 Performance Metrics:
   CPU Utilization: 0%
   Throughput: 10 processes completed
+
 
 This is for CFS
 
 SUMMARY STATISTICS:
 -------------------
 Overall Averages:
-  Average Wait Time:       53 ticks
+  Average Wait Time:       57 ticks
   Average Running Time:    0 ticks
-  Average Turnaround Time: 53 ticks
+  Average Turnaround Time: 57 ticks
 
 CPU-bound Process Averages:
-  Average Wait Time:       7 ticks
+  Average Wait Time:       15 ticks
   Average Running Time:    0 ticks
-  Average Turnaround Time: 7 ticks
+  Average Turnaround Time: 15 ticks
 
 IO-bound Process Averages:
   Average Wait Time:       100 ticks
@@ -76,5 +76,28 @@ Performance Metrics:
   Throughput: 10 processes completed
 
 This is for FCFS
+
+SUMMARY STATISTICS:
+-------------------
+Overall Averages:
+  Average Wait Time:       67 ticks
+  Average Running Time:    0 ticks
+  Average Turnaround Time: 67 ticks
+
+CPU-bound Process Averages:
+  Average Wait Time:       29 ticks
+  Average Running Time:    0 ticks
+  Average Turnaround Time: 29 ticks
+
+IO-bound Process Averages:
+  Average Wait Time:       105 ticks
+  Average Running Time:    0 ticks
+  Average Turnaround Time: 105 ticks
+
+Performance Metrics:
+  CPU Utilization: 0%
+  Throughput: 10 processes completed
+
+This is for RR
 
 This performance comparison highlights the trade-offs between simplicity (FCFS), fairness (Round Robin), and efficiency (CFS) in operating system scheduling policies.

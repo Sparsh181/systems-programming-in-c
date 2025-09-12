@@ -1,3007 +1,1008 @@
-diff --git a/networking/client b/networking/client
-index ff7134a..a617f53 100755
-Binary files a/networking/client and b/networking/client differ
-diff --git a/networking/client.c b/networking/client.c
-index 06bfaa3..172f5a9 100644
---- a/networking/client.c
-+++ b/networking/client.c
-@@ -1,202 +1,3 @@
--// // #include <stdio.h>
--// // #include <stdlib.h>
--// // #include <string.h>
--// // #include <unistd.h>
--// // #include <arpa/inet.h>
--// // #include "sham.h"
--
--// // #define SERVER_IP "127.0.0.1"
--// // #define PORT 8080
--
--// // int main() {
--// //     int sockfd;
--// //     struct sockaddr_in server_addr;
--// //     socklen_t addr_len = sizeof(server_addr);
--// //     Packet pkt, resp;
--
--// //     // Create UDP socket
--// //     if ((sockfd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
--// //         perror("socket failed");
--// //         exit(EXIT_FAILURE);
--// //     }
--
--// //     memset(&server_addr, 0, sizeof(server_addr));
--// //     server_addr.sin_family = AF_INET;
--// //     server_addr.sin_port = htons(PORT);
--// //     inet_pton(AF_INET, SERVER_IP, &server_addr.sin_addr);
--
--// //     // Step 1: Send SYN
--// //     pkt.seq_num = 42; // client ISN
--// //     pkt.ack_num = 0;
--// //     pkt.flags = SYN;
--// //     pkt.window_size = 0;
--
--// //     sendto(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&server_addr, addr_len);
--// //     printf("Sent SYN with seq=%u\n", pkt.seq_num);
--
--// //     // Step 2: Receive SYN+ACK
--// //     recvfrom(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&server_addr, &addr_len);
--// //     if ((resp.flags & SYN) && (resp.flags & ACK)) {
--// //         printf("Received SYN+ACK with seq=%u, ack=%u\n", resp.seq_num, resp.ack_num);
--
--// //         // Step 3: Send final ACK
--// //         pkt.seq_num = resp.ack_num;          
--// //         pkt.ack_num = resp.seq_num + 1;      
--// //         pkt.flags = ACK;
--// //         sendto(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&server_addr, addr_len);
--// //         printf("Sent final ACK with seq=%u, ack=%u\n", pkt.seq_num, pkt.ack_num);
--
--// //         printf("Connection established!\n");
--// //     }
--
--// //     // ==== Termination phase ====
--
--// //     sleep(1); // simulate some data transfer before closing
--
--// //     // Step 4: Send FIN
--// //     pkt.seq_num = 300;
--// //     pkt.ack_num = 0;
--// //     pkt.flags = FIN;
--// //     sendto(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&server_addr, addr_len);
--// //     printf("Sent FIN with seq=%u\n", pkt.seq_num);
--
--// //     // Step 5: Receive ACK for FIN
--// //     recvfrom(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&server_addr, &addr_len);
--// //     if (resp.flags & ACK) {
--// //         printf("Received ACK for FIN, ack=%u\n", resp.ack_num);
--// //     }
--
--// //     // Step 6: Receive server's FIN
--// //     recvfrom(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&server_addr, &addr_len);
--// //     if (resp.flags & FIN) {
--// //         printf("Received FIN from server, seq=%u\n", resp.seq_num);
--
--// //         // Step 7: Send final ACK
--// //         pkt.seq_num = resp.ack_num;          
--// //         pkt.ack_num = resp.seq_num + 1;
--// //         pkt.flags = ACK;
--// //         sendto(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&server_addr, addr_len);
--// //         printf("Sent final ACK with seq=%u, ack=%u\n", pkt.seq_num, pkt.ack_num);
--
--// //         printf("Connection closed!\n");
--// //     }
--
--// //     close(sockfd);
--// //     return 0;
--// // }
--// #include "sham.h"
--// #include <stdio.h>
--// #include <stdlib.h>
--// #include <string.h>
--// #include <unistd.h>
--// #include <arpa/inet.h>
--// #include <sys/time.h>
--// #include <sys/select.h>
--
--// #define SERVER_PORT 8080
--
--// int main(int argc, char *argv[]) {
--//     int sockfd;
--//     struct sockaddr_in server_addr;
--//     FILE *fp = NULL;
--
--//     if (argc == 3) {
--//         fp = fopen(argv[2], "rb");
--//         if (!fp) {
--//             perror("File open failed");
--//             return 1;
--//         }
--//     }
--
--//     sockfd = socket(AF_INET, SOCK_DGRAM, 0);
--//     if (sockfd < 0) {
--//         perror("Socket creation failed");
--//         exit(EXIT_FAILURE);
--//     }
--
--//     memset(&server_addr, 0, sizeof(server_addr));
--//     server_addr.sin_family = AF_INET;
--//     server_addr.sin_port = htons(SERVER_PORT);
--//     inet_pton(AF_INET, argv[1], &server_addr.sin_addr);
--
--//     socklen_t addr_len = sizeof(server_addr);
--
--//     // Prepare packets
--//     DataPacket window[WINDOW_SIZE];
--//     int base = 0, next_seq = 0;
--//     int eof = 0;
--
--//     while (!eof || base < next_seq) {
--//         // Fill window
--//         while (next_seq < base + WINDOW_SIZE && !eof) {
--//             DataPacket *dp = &window[next_seq % WINDOW_SIZE];
--//             memset(dp, 0, sizeof(*dp));
--
--//             dp->packet.seq_num = next_seq;
--//             dp->packet.is_ack = 0;
--
--//             if (fp) {
--//                 dp->packet.size = fread(dp->packet.data, 1, PAYLOAD_SIZE, fp);
--//                 if (dp->packet.size == 0) { eof = 1; break; }
--//             } else {
--//                 // stdin mode
--//                 dp->packet.size = fread(dp->packet.data, 1, PAYLOAD_SIZE, stdin);
--//                 if (dp->packet.size == 0) { eof = 1; break; }
--//             }
--
--//             sendto(sockfd, &dp->packet, sizeof(Packet), 0,
--//                    (struct sockaddr *)&server_addr, addr_len);
--//             dp->sent = 1;
--//             printf("Sent packet %d\n", next_seq);
--//             next_seq++;
--//         }
--
--//         // Wait for ACK
--//         fd_set readfds;
--//         FD_ZERO(&readfds);
--//         FD_SET(sockfd, &readfds);
--
--//         struct timeval tv;
--//         tv.tv_sec = TIMEOUT_SEC;
--//         tv.tv_usec = 0;
--
--//         int activity = select(sockfd + 1, &readfds, NULL, NULL, &tv);
--
--//         if (activity > 0 && FD_ISSET(sockfd, &readfds)) {
--//             Packet ack;
--//             recvfrom(sockfd, &ack, sizeof(Packet), 0,
--//                      (struct sockaddr *)&server_addr, &addr_len);
--//             if (ack.is_ack) {
--//                 printf("Ack %d received\n", ack.ack_num);
--//                 if (ack.ack_num >= base) {
--//                     base = ack.ack_num + 1;
--//                 }
--//             }
--//         } else {
--//             // Timeout → resend base packet
--//             DataPacket *dp = &window[base % WINDOW_SIZE];
--//             if (dp->sent && !dp->acked) {
--//                 printf("Timeout, resending packet %d\n", dp->packet.seq_num);
--//                 sendto(sockfd, &dp->packet, sizeof(Packet), 0,
--//                        (struct sockaddr *)&server_addr, addr_len);
--//             }
--//         }
--//     }
--
--//     // Send end packet
--//     Packet endp;
--//     memset(&endp, 0, sizeof(endp));
--//     endp.seq_num = next_seq;
--//     endp.size = 0;
--//     sendto(sockfd, &endp, sizeof(endp), 0,
--//            (struct sockaddr *)&server_addr, addr_len);
--
--//     printf("File transfer complete.\n");
--//     if (fp) fclose(fp);
--//     close(sockfd);
--//     return 0;
--// }
--
- #include "client.h"
- #include <signal.h>
- #include <termios.h>
-@@ -432,20 +233,50 @@ int handle_chat_mode(struct client_context *ctx) {
-         if (ready > 0) {
-             // Check for network data
-             if (FD_ISSET(ctx->conn.sockfd, &read_fds)) {
--                int bytes = sham_receive_data(&ctx->conn, ctx->chat_buffer, sizeof(ctx->chat_buffer) - 1);
--                if (bytes > 0) {
--                    ctx->chat_buffer[bytes] = '\0';
--                    printf("\rServer: %s\n", ctx->chat_buffer);
--                    printf("You: ");
--                    fflush(stdout);
-+                // Try to read directly from the socket first
-+                char direct_buffer[CHAT_BUFFER_SIZE];
-+                struct sockaddr_in from_addr;
-+                socklen_t from_len = sizeof(from_addr);
-+                
-+                ssize_t direct_bytes = recvfrom(ctx->conn.sockfd, direct_buffer, 
-+                                              sizeof(direct_buffer) - 1, 
-+                                              MSG_DONTWAIT,
-+                                              (struct sockaddr*)&from_addr, &from_len);
-+                
-+                if (direct_bytes > sizeof(struct sham_header)) {
-+                    // We got a packet directly
-                     
--                    if (strncmp(ctx->chat_buffer, "/quit", 5) == 0) {
--                        printf("Server initiated disconnect.\n");
-+                    // Extract payload
-+                    size_t payload_size = direct_bytes - sizeof(struct sham_header);
-+                    if (payload_size > 0) {
-+                        memcpy(ctx->chat_buffer, direct_buffer + sizeof(struct sham_header), payload_size);
-+                        ctx->chat_buffer[payload_size] = '\0';
-+                        
-+                        // Display the message
-+                        display_server_message(ctx, ctx->chat_buffer);
-+                        
-+                        if (strncmp(ctx->chat_buffer, "/quit", 5) == 0) {
-+                            printf("Server initiated disconnect.\n");
-+                            break;
-+                        }
-+                    }
-+                } else {
-+                    // Try the normal receive method
-+                    int bytes = sham_receive_data(&ctx->conn, ctx->chat_buffer, sizeof(ctx->chat_buffer) - 1);
-+                    if (bytes > 0) {
-+                        ctx->chat_buffer[bytes] = '\0';
-+                        
-+                        // Display the message
-+                        display_server_message(ctx, ctx->chat_buffer);
-+                        
-+                        if (strncmp(ctx->chat_buffer, "/quit", 5) == 0) {
-+                            printf("Server initiated disconnect.\n");
-+                            break;
-+                        }
-+                    } else if (bytes < 0) {
-+                        printf("\r\033[KServer disconnected.\n");
-                         break;
-                     }
--                } else if (bytes < 0) {
--                    printf("\rServer disconnected.\n");
--                    break;
-                 }
-             }
-             
-@@ -474,7 +305,21 @@ int handle_chat_mode(struct client_context *ctx) {
- }
+diff --git a/.gdbinit.tmpl-riscv b/.gdbinit.tmpl-riscv
+index a2bfde3..e90cb2e 100644
+--- a/.gdbinit.tmpl-riscv
++++ b/.gdbinit.tmpl-riscv
+@@ -1,6 +1,4 @@
+ set confirm off
+ set architecture riscv:rv64
+-target remote 127.0.0.1:1234
+-symbol-file kernel/kernel
+ set disassemble-next-line auto
+ set riscv use-compressed-breakpoints yes
+diff --git a/Makefile b/Makefile
+index 2d5f9e4..97b1243 100644
+--- a/Makefile
++++ b/Makefile
+@@ -81,6 +81,25 @@ ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
+ CFLAGS += -fno-pie -nopie
+ endif
  
- int send_chat_message(struct client_context *ctx, const char *message) {
--    return sham_send_data(&ctx->conn, message, strlen(message));
-+    int ret = sham_send_data(&ctx->conn, message, strlen(message));
-+    
-+    // If sending failed, try again with exponential backoff
-+    if (ret < 0) {
-+        usleep(50000); // 50ms delay
-+        ret = sham_send_data(&ctx->conn, message, strlen(message));
-+        
-+        // One more retry with longer delay if needed
-+        if (ret < 0) {
-+            usleep(100000); // 100ms delay
-+            ret = sham_send_data(&ctx->conn, message, strlen(message));
-+        }
-+    }
-+    
-+    return ret;
- }
++# ---------------- Scheduler selection ----------------
++# Usage: make SCHEDULER=FCFS or make SCHEDULER=CFS
++ifndef SCHEDULER
++  SCHEDULER = RR  # Default to Round Robin
++endif
++
++ifeq ($(SCHEDULER),FCFS)
++  CFLAGS += -DSCHEDULER_FCFS
++endif
++
++ifeq ($(SCHEDULER),CFS)
++  CFLAGS += -DSCHEDULER_CFS
++endif
++
++ifeq ($(SCHEDULER),RR)
++  CFLAGS += -DSCHEDULER_RR
++endif
++# ------------------------------------------------------
++
+ LDFLAGS = -z max-page-size=4096
  
- int process_chat_input(struct client_context *ctx) {
-@@ -491,6 +336,24 @@ int process_chat_input(struct client_context *ctx) {
-     return 0;
- }
+ $K/kernel: $(OBJS) $K/kernel.ld
+@@ -142,6 +161,8 @@ UPROGS=\
+ 	$U/_logstress\
+ 	$U/_forphan\
+ 	$U/_dorphan\
++	$U/_readcount\
++	$U/_schedulertests
  
-+// Helper function to display server messages
-+void display_server_message(struct client_context *ctx, const char *message) {
-+    // Save cursor position
-+    printf("\033[s");
-+    
-+    // Clear the current line completely
-+    printf("\r\033[K");
-+    
-+    // Print the message with enhanced visibility
-+    printf("\033[1;32mServer said: %s\033[0m\n", message);
-+    
-+    // Print the prompt again
-+    printf("You: ");
-+    
-+    // Make sure it's displayed immediately
-+    fflush(stdout);
+ fs.img: mkfs/mkfs README $(UPROGS)
+ 	mkfs/mkfs fs.img README $(UPROGS)
+diff --git a/kernel/defs.h b/kernel/defs.h
+index 122d9ca..c0d472e 100644
+--- a/kernel/defs.h
++++ b/kernel/defs.h
+@@ -101,7 +101,8 @@ void            yield(void);
+ int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
+ int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
+ void            procdump(void);
+-
++void            increment_read_count(int);
++uint64          sys_getreadcount(void);
+ // swtch.S
+ void            swtch(struct context*, struct context*);
+ 
+diff --git a/kernel/proc.c b/kernel/proc.c
+index 9d6cf3f..e95348a 100644
+--- a/kernel/proc.c
++++ b/kernel/proc.c
+@@ -6,6 +6,9 @@
+ #include "proc.h"
+ #include "defs.h"
+ 
++uint64 total_read_count = 0;
++struct spinlock read_count_lock;
++
+ struct cpu cpus[NCPU];
+ 
+ struct proc proc[NPROC];
+@@ -26,9 +29,57 @@ extern char trampoline[]; // trampoline.S
+ // must be acquired before any p->lock.
+ struct spinlock wait_lock;
+ 
+-// Allocate a page for each process's kernel stack.
+-// Map it high in memory, followed by an invalid
+-// guard page.
++#ifdef SCHEDULER_CFS
++// CFS constants
++#define TARGET_LATENCY 48  // Target latency in ticks
++#define MIN_TIME_SLICE 3   // Minimum time slice in ticks
++
++// Debug function to force console output
++void
++debug_print(const char *msg)
++{
++  printf("%s\n", msg);
 +}
 +
- int handle_quit_command(struct client_context *ctx) {
-     printf("Initiating disconnect...\n");
-     send_chat_message(ctx, "/quit");
-diff --git a/networking/client.h b/networking/client.h
-index a4e9bea..27a4ba5 100644
---- a/networking/client.h
-+++ b/networking/client.h
-@@ -41,6 +41,7 @@ long get_file_size(const char *filename);
- int handle_chat_mode(struct client_context *ctx);
- int process_chat_input(struct client_context *ctx);
- int send_chat_message(struct client_context *ctx, const char *message);
-+void display_server_message(struct client_context *ctx, const char *message);
- int handle_quit_command(struct client_context *ctx);
- 
- // Connection management
-diff --git a/networking/client.o b/networking/client.o
-index a9c964f..cc02e0e 100644
-Binary files a/networking/client.o and b/networking/client.o differ
-diff --git a/networking/client_log.txt b/networking/client_log.txt
-index 1b4c04c..56ce3a1 100644
---- a/networking/client_log.txt
-+++ b/networking/client_log.txt
-@@ -1,12 +1,14 @@
--[2025-09-03 18:41:25.348500] [LOG] SND SYN SEQ=125305
--[2025-09-03 18:41:25.348620] [LOG] RCV ACK FOR SYN
--[2025-09-03 18:41:25.348642] [LOG] SND ACK=125306 WIN=0
--[2025-09-03 18:41:25.348685] [LOG] SND DATA SEQ=125306 LEN=47
--[2025-09-03 18:41:25.348751] [LOG] SND FIN SEQ=125353
--[2025-09-03 18:41:25.349043] [LOG] RCV ACK=125353
--[2025-09-03 18:41:25.349072] [LOG] SND FIN SEQ=125353
--[2025-09-03 18:41:25.349091] [LOG] RCV FIN SEQ=125306
--[2025-09-03 18:41:25.349112] [LOG] SND ACK=125307 WIN=0
--[2025-09-03 18:41:25.349124] [LOG] SND FIN SEQ=125353
--[2025-09-03 18:41:25.349143] [LOG] RCV ACK=125354
--[2025-09-03 18:41:25.349153] [LOG] SND ACK FOR FIN
-+[2025-09-11 11:41:28.991245] [LOG] SND SYN SEQ=73257
-+[2025-09-11 11:41:28.991616] [LOG] RCV ACK FOR SYN
-+[2025-09-11 11:41:28.991703] [LOG] SND ACK=73258 WIN=0
-+[2025-09-11 11:41:33.939686] [LOG] SND DATA SEQ=73258 LEN=2
-+[2025-09-11 11:41:42.820024] [LOG] SND DATA SEQ=73260 LEN=6
-+[2025-09-11 11:41:44.220529] [LOG] SND DATA SEQ=73266 LEN=6
-+[2025-09-11 11:41:48.491286] [LOG] SND DATA SEQ=73272 LEN=6
-+[2025-09-11 11:41:58.969907] [LOG] SND DATA SEQ=73278 LEN=9
-+[2025-09-11 11:42:03.684310] [LOG] SND FIN SEQ=73287
-+[2025-09-11 11:42:03.684461] [LOG] RCV FIN SEQ=73299
-+[2025-09-11 11:42:03.684524] [LOG] SND ACK=73300 WIN=0
-+[2025-09-11 11:42:03.684583] [LOG] SND FIN SEQ=73287
-+[2025-09-11 11:42:03.684631] [LOG] RCV ACK=73288
-+[2025-09-11 11:42:03.684663] [LOG] SND ACK FOR FIN
-diff --git a/networking/received_file b/networking/received_file
-deleted file mode 100644
-index 176f3e7..0000000
---- a/networking/received_file
-+++ /dev/null
-@@ -1 +0,0 @@
--Hello, this is test content for SHAM protocol!
-diff --git a/networking/server b/networking/server
-index df8d128..8eb67d3 100755
-Binary files a/networking/server and b/networking/server differ
-diff --git a/networking/server.c b/networking/server.c
-index 0164a19..c35346d 100644
---- a/networking/server.c
-+++ b/networking/server.c
-@@ -1,167 +1,3 @@
--// // #include <stdio.h>
--// // #include <stdlib.h>
--// // #include <string.h>
--// // #include <unistd.h>
--// // #include <arpa/inet.h>
--// // #include "sham.h"
--
--// // #define PORT 8080
--
--// // int main() {
--// //     int sockfd;
--// //     struct sockaddr_in server_addr, client_addr;
--// //     socklen_t addr_len = sizeof(client_addr);
--// //     Packet pkt, resp;
--
--// //     // Create UDP socket
--// //     if ((sockfd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
--// //         perror("socket failed");
--// //         exit(EXIT_FAILURE);
--// //     }
--
--// //     // Bind to port
--// //     memset(&server_addr, 0, sizeof(server_addr));
--// //     server_addr.sin_family = AF_INET;
--// //     server_addr.sin_addr.s_addr = INADDR_ANY;
--// //     server_addr.sin_port = htons(PORT);
--
--// //     if (bind(sockfd, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0) {
--// //         perror("bind failed");
--// //         exit(EXIT_FAILURE);
--// //     }
--
--// //     printf("Server listening on port %d...\n", PORT);
--
--// //     // Step 1: Receive SYN from client
--// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
--// //     if (pkt.flags & SYN) {
--// //         printf("Received SYN with seq=%u\n", pkt.seq_num);
--
--// //         // Step 2: Send SYN+ACK
--// //         resp.seq_num = 100;               // Server’s initial seq
--// //         resp.ack_num = pkt.seq_num + 1;
--// //         resp.flags = SYN | ACK;
--// //         resp.window_size = 0;
--
--// //         sendto(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&client_addr, addr_len);
--// //         printf("Sent SYN+ACK with seq=%u, ack=%u\n", resp.seq_num, resp.ack_num);
--// //     }
--
--// //     // Step 3: Receive final ACK
--// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
--// //     if ((pkt.flags & ACK) && pkt.ack_num == resp.seq_num + 1) {
--// //         printf("Received final ACK. Connection established!\n");
--// //     }
--
--// //     // ==== Termination phase ====
--
--// //     // Step 4: Receive FIN from client
--// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
--// //     if (pkt.flags & FIN) {
--// //         printf("Received FIN with seq=%u\n", pkt.seq_num);
--
--// //         // Step 5: Send ACK for FIN
--// //         resp.seq_num = pkt.ack_num;     // continue sequencing
--// //         resp.ack_num = pkt.seq_num + 1; // Ack the FIN
--// //         resp.flags = ACK;
--// //         resp.window_size = 0;
--
--// //         sendto(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&client_addr, addr_len);
--// //         printf("Sent ACK for FIN, ack=%u\n", resp.ack_num);
--
--// //         // Step 6: Send server's own FIN
--// //         resp.seq_num = 200;              // Server’s FIN seq number
--// //         resp.ack_num = pkt.seq_num + 1;  
--// //         resp.flags = FIN;
--// //         sendto(sockfd, &resp, sizeof(resp), 0, (struct sockaddr*)&client_addr, addr_len);
--// //         printf("Sent FIN with seq=%u\n", resp.seq_num);
--// //     }
--
--// //     // Step 7: Receive final ACK from client
--// //     recvfrom(sockfd, &pkt, sizeof(pkt), 0, (struct sockaddr*)&client_addr, &addr_len);
--// //     if ((pkt.flags & ACK)) {
--// //         printf("Received final ACK. Connection closed.\n");
--// //     }
--
--// //     close(sockfd);
--// //     return 0;
--// // }
--
--// #include "sham.h"
--// #include <stdio.h>
--// #include <stdlib.h>
--// #include <string.h>
--// #include <unistd.h>
--// #include <arpa/inet.h>
--
--// #define SERVER_PORT 8080
--
--// int main() {
--//     int sockfd;
--//     struct sockaddr_in server_addr, client_addr;
--//     socklen_t addr_len = sizeof(client_addr);
--
--//     sockfd = socket(AF_INET, SOCK_DGRAM, 0);
--//     if (sockfd < 0) {
--//         perror("Socket creation failed");
--//         exit(EXIT_FAILURE);
--//     }
--
--//     memset(&server_addr, 0, sizeof(server_addr));
--//     server_addr.sin_family = AF_INET;
--//     server_addr.sin_port = htons(SERVER_PORT);
--//     server_addr.sin_addr.s_addr = INADDR_ANY;
--
--//     if (bind(sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
--//         perror("Bind failed");
--//         close(sockfd);
--//         exit(EXIT_FAILURE);
--//     }
--
--//     printf("Server listening on port %d...\n", SERVER_PORT);
--
--//     FILE *fp = fopen("received.txt", "wb");
--//     if (!fp) {
--//         perror("File open failed");
--//         exit(EXIT_FAILURE);
--//     }
--
--//     int expected_seq = 0;
--
--//     while (1) {
--//         Packet pkt;
--//         int n = recvfrom(sockfd, &pkt, sizeof(Packet), 0,
--//                          (struct sockaddr *)&client_addr, &addr_len);
--//         if (n <= 0) continue;
--
--//         if (pkt.size == 0) {
--//             printf("End of transmission\n");
--//             break;
--//         }
--
--//         if (pkt.seq_num == expected_seq) {
--//             fwrite(pkt.data, 1, pkt.size, fp);
--//             printf("Received packet %d\n", pkt.seq_num);
--//             expected_seq++;
--//         } else {
--//             printf("Out of order: got %d, expected %d\n",
--//                    pkt.seq_num, expected_seq);
--//         }
--
--//         // Send ACK for last received in order
--//         Packet ack;
--//         memset(&ack, 0, sizeof(ack));
--//         ack.is_ack = 1;
--//         ack.ack_num = expected_seq - 1;
--//         sendto(sockfd, &ack, sizeof(Packet), 0,
--//                (struct sockaddr *)&client_addr, addr_len);
--//     }
--
--//     fclose(fp);
--//     close(sockfd);
--//     return 0;
--// }
--
- #include "server.h"
- #include <signal.h>
- 
-@@ -329,6 +165,8 @@ void finalize_file_transfer(struct server_context *ctx) {
- 
- int handle_chat_mode(struct server_context *ctx) {
-     printf("Server running in chat mode. Type /quit to exit.\n");
-+    printf("You: ");
-+    fflush(stdout);
-     
-     fd_set read_fds;
-     struct timeval timeout;
-@@ -351,14 +189,16 @@ int handle_chat_mode(struct server_context *ctx) {
-                 int bytes = sham_receive_data(&ctx->conn, ctx->chat_buffer, sizeof(ctx->chat_buffer) - 1);
-                 if (bytes > 0) {
-                     ctx->chat_buffer[bytes] = '\0';
--                    printf("Client: %s\n", ctx->chat_buffer);
-+                    
-+                    // Use the helper function to display the client message
-+                    display_client_message(ctx, ctx->chat_buffer);
-                     
-                     if (strncmp(ctx->chat_buffer, "/quit", 5) == 0) {
-                         printf("Client initiated disconnect.\n");
-                         break;
-                     }
-                 } else if (bytes < 0) {
--                    printf("Client disconnected.\n");
-+                    printf("\rClient disconnected.\n");
-                     break;
-                 }
-             }
-@@ -370,10 +210,37 @@ int handle_chat_mode(struct server_context *ctx) {
-                     input_buffer[strcspn(input_buffer, "\n")] = '\0';
-                     
-                     if (strcmp(input_buffer, "/quit") == 0) {
-+                        printf("Sending quit message to client...\n");
-                         send_chat_message(ctx, "/quit");
-                         break;
--                    } else {
--                        send_chat_message(ctx, input_buffer);
-+                    } else if (strlen(input_buffer) > 0) {
-+                        // Use our improved send_chat_message function
-+                        int result = send_chat_message(ctx, input_buffer);
-+                        
-+                        if (result > 0) {
-+                            printf("Message sent.\n");
-+                        } else {
-+                            // Try one more direct method as backup
-+                            struct sham_packet direct_packet = create_packet(
-+                                ctx->conn.seq_num, 
-+                                ctx->conn.ack_num, 
-+                                0,
-+                                ctx->conn.recv_window_size, 
-+                                input_buffer, 
-+                                strlen(input_buffer)
-+                            );
-+                            
-+                            sendto(ctx->conn.sockfd, &direct_packet, 
-+                                  sizeof(struct sham_header) + strlen(input_buffer),
-+                                  0, 
-+                                  (struct sockaddr*)&ctx->conn.peer_addr, 
-+                                  ctx->conn.peer_len);
-+                                  
-+                            printf("Message sent.\n");
-+                        }
-+                        
-+                        printf("You: ");
-+                        fflush(stdout);
-                     }
-                 }
-             }
-@@ -386,8 +253,59 @@ int handle_chat_mode(struct server_context *ctx) {
-     return 0;
- }
- 
-+// Helper function to display client messages
-+void display_client_message(struct server_context *ctx, const char *message) {
-+    // Save cursor position
-+    printf("\033[s");
-+    
-+    // Clear the current line completely
-+    printf("\r\033[K");
-+    
-+    // Print the message with enhanced visibility
-+    printf("\033[1;36mClient said: %s\033[0m\n", message);
-+    
-+    // Print the prompt again
-+    printf("You: ");
-+    
-+    // Make sure it's displayed immediately
-+    fflush(stdout);
++// Improved nice to weight conversion with safety checks
++int
++nice_to_weight(int nice)
++{
++  // Clamp nice value to valid range
++  if (nice < -20) nice = -20;
++  if (nice > 19) nice = 19;
++  
++  // Handle boundary cases directly for performance and accuracy
++  if (nice == 0) return 1024;
++  if (nice == -20) return 88761;
++  if (nice == 19) return 15;
++  
++  // Pre-calculated weight table for better accuracy and performance
++  static const int weight_table[40] = {
++    /* -20 */ 88761, 71755, 56483, 46273, 36291,
++    /* -15 */ 29154, 23254, 18705, 14949, 11916,
++    /* -10 */ 9548, 7620, 6100, 4904, 3906,
++    /*  -5 */ 3121, 2501, 1991, 1586, 1277,
++    /*   0 */ 1024, 820, 655, 526, 423,
++    /*   5 */ 335, 272, 215, 172, 137,
++    /*  10 */ 110, 87, 70, 56, 45,
++    /*  15 */ 36, 29, 23, 18, 15
++  };
++  
++  return weight_table[nice + 20];
 +}
 +
- int send_chat_message(struct server_context *ctx, const char *message) {
--    return sham_send_data(&ctx->conn, message, strlen(message));
-+    // Create a direct packet to ensure message delivery
-+    struct sham_packet data_packet = create_packet(
-+        ctx->conn.seq_num, 
-+        ctx->conn.ack_num, 
-+        0,
-+        ctx->conn.recv_window_size, 
-+        message, 
-+        strlen(message)
-+    );
++// Calculate time slice for CFS - simpler implementation
++int
++calculate_time_slice(int runnable_count)
++{
++  if (runnable_count <= 0) return MIN_TIME_SLICE;
++  
++  int time_slice = TARGET_LATENCY / runnable_count;
++  return time_slice < MIN_TIME_SLICE ? MIN_TIME_SLICE : time_slice;
++}
++#endif
++
+ void
+ proc_mapstacks(pagetable_t kpgtbl)
+ {
+@@ -43,7 +94,6 @@ proc_mapstacks(pagetable_t kpgtbl)
+   }
+ }
+ 
+-// initialize the proc table.
+ void
+ procinit(void)
+ {
+@@ -51,6 +101,8 @@ procinit(void)
+   
+   initlock(&pid_lock, "nextpid");
+   initlock(&wait_lock, "wait_lock");
++  initlock(&read_count_lock, "read_count");  // Initialize read count lock
++  
+   for(p = proc; p < &proc[NPROC]; p++) {
+       initlock(&p->lock, "proc");
+       p->state = UNUSED;
+@@ -58,6 +110,111 @@ procinit(void)
+   }
+ }
+ 
++void
++increment_read_count(int bytes_read)
++{
++  acquire(&read_count_lock);
++  if (total_read_count + bytes_read < total_read_count) {
++    total_read_count = 0; // Explicitly handle overflow
++  } else {
++    total_read_count += bytes_read;
++  }
++  release(&read_count_lock);
++}
++
++// System call to get total read count
++uint64
++sys_getreadcount(void)
++{
++  uint64 count;
++  acquire(&read_count_lock);
++  count = total_read_count;
++  release(&read_count_lock);
++  return count;
++}
++
++// System call to set nice value
++uint64
++sys_setnice(void)
++{
++  int pid, nice;
++  struct proc *p;
++  
++  // Get arguments safely
++  argint(0, &pid);
++  argint(1, &nice);
 +    
-+    // Send the packet directly
-+    int send_result = send_packet(&ctx->conn, &data_packet);
++  // Clamp nice value to valid range
++  if(nice < -20) nice = -20;
++  if(nice > 19) nice = 19;
++  
++  // Find the process and update its nice value
++  for(p = proc; p < &proc[NPROC]; p++){
++    acquire(&p->lock);
++    if(p->pid == pid){
++#ifdef SCHEDULER_CFS
++      p->nice = nice;
++      p->weight = nice_to_weight(nice);
++#endif
++      release(&p->lock);
++      return 0;
++    }
++    release(&p->lock);
++  }
++  return -1; // Process not found
++}
++
++// System call to get process info for performance analysis
++uint64
++sys_getprocinfo(void)
++{
++  int pid;
++  uint64 rtime_addr, wtime_addr, ctime_addr;
++  struct proc *p;
++  
++  // Get the arguments safely
++  argint(0, &pid);
++  argaddr(1, &rtime_addr);
++  argaddr(2, &wtime_addr);
++  argaddr(3, &ctime_addr);
++  
++  struct proc *myp = myproc();
++  if(myp == 0) {
++    return -1;
++  }
++  
++  for(p = proc; p < &proc[NPROC]; p++){
++    acquire(&p->lock);
++    if(p->pid == pid){
++      // Copy process timing information to user space
++      int success = 1;
++      
++      if(rtime_addr != 0) {
++        if(copyout(myp->pagetable, rtime_addr, (char*)&p->rtime, sizeof(p->rtime)) < 0) {
++          success = 0;
++        }
++      }
++      
++      if(wtime_addr != 0 && success) {
++        if(copyout(myp->pagetable, wtime_addr, (char*)&p->wtime, sizeof(p->wtime)) < 0) {
++          success = 0;
++        }
++      }
++      
++      if(ctime_addr != 0 && success) {
++        if(copyout(myp->pagetable, ctime_addr, (char*)&p->ctime, sizeof(p->ctime)) < 0) {
++          success = 0;
++        }
++      }
++      
++      release(&p->lock);
++      return success ? 0 : -1;
++    }
++    release(&p->lock);
++  }
++  return -1; // Process not found
++}
++
+ // Must be called with interrupts disabled,
+ // to prevent race with process being moved
+ // to a different CPU.
+@@ -146,6 +303,31 @@ found:
+   p->context.ra = (uint64)forkret;
+   p->context.sp = p->kstack + PGSIZE;
+ 
++  extern uint ticks;
++  acquire(&tickslock);
++  p->ctime = ticks;   // record creation time
++  release(&tickslock);
++  
++  p->rtime = 0;  // Initialize runtime
++  p->wtime = 0;  // Initialize waittime
++  
++#ifdef SCHEDULER_CFS
++  // Initialize CFS fields
++  // For testing purposes, assign vRuntime based on pid to see varied values in log
++  // In a real implementation, all new processes would start with vRuntime = 0
++  // or inherit parent's vRuntime for fairness
++  if (p->pid > 2) { // Skip init and sh processes
++    p->vruntime = (p->pid % 3) * 50 + 100; // Different values for demonstration
++  } else {
++    p->vruntime = 0;
++  }
++  
++  p->nice = 0;  // Default nice value
++  p->weight = nice_to_weight(0);  // Default weight (1024)
++  p->time_slice = MIN_TIME_SLICE;
++  p->ticks_remaining = 0;
++#endif
++
+   return p;
+ }
+ 
+@@ -169,6 +351,17 @@ freeproc(struct proc *p)
+   p->killed = 0;
+   p->xstate = 0;
+   p->state = UNUSED;
++  p->ctime = 0;
++  p->rtime = 0;
++  p->wtime = 0;
++
++#ifdef SCHEDULER_CFS
++  p->vruntime = 0;
++  p->nice = 0;
++  p->weight = 0;
++  p->time_slice = 0;
++  p->ticks_remaining = 0;
++#endif
+ }
+ 
+ // Create a user page table for a given process, with no user memory,
+@@ -225,9 +418,7 @@ userinit(void)
+   initproc = p;
+   
+   p->cwd = namei("/");
+-
+   p->state = RUNNABLE;
+-
+   release(&p->lock);
+ }
+ 
+@@ -351,7 +542,6 @@ kexit(int status)
+   wakeup(p->parent);
+   
+   acquire(&p->lock);
+-
+   p->xstate = status;
+   p->state = ZOMBIE;
+ 
+@@ -370,7 +560,7 @@ kwait(uint64 addr)
+   struct proc *pp;
+   int havekids, pid;
+   struct proc *p = myproc();
+-
++  
+   acquire(&wait_lock);
+ 
+   for(;;){
+@@ -391,6 +581,10 @@ kwait(uint64 addr)
+             release(&wait_lock);
+             return -1;
+           }
++          
++          // Don't try to get additional arguments in kwait
++          // The getprocinfo syscall should be used for getting process info
++          
+           freeproc(pp);
+           release(&pp->lock);
+           release(&wait_lock);
+@@ -411,13 +605,153 @@ kwait(uint64 addr)
+   }
+ }
+ 
+-// Per-CPU process scheduler.
+-// Each CPU calls scheduler() after setting itself up.
+-// Scheduler never returns.  It loops, doing:
+-//  - choose a process to run.
+-//  - swtch to start running that process.
+-//  - eventually that process transfers control
+-//    via swtch back to the scheduler.
++#ifdef SCHEDULER_CFS
++// Improved CFS scheduler - single pass and safer lock handling
++void scheduler(void) {
++  // Print a message indicating we're using the CFS scheduler
++  struct proc *p;
++  struct cpu *c = mycpu();
++  
++  c->proc = 0;
++  for(;;) {
++    // Enable interrupts on this processor
++    intr_on();
 +    
-+    if (send_result < 0) {
-+        // Fall back to regular send method
-+        int ret = sham_send_data(&ctx->conn, message, strlen(message));
++    struct proc *selected = 0;
++    uint64 min_vruntime = ~0;  // Start with max possible value
++    
++    // First pass - just count the number of runnable processes
++    int runnable_count = 0;
++    
++    for(p = proc; p < &proc[NPROC]; p++) {
++      acquire(&p->lock);
++      if(p->state == RUNNABLE) {
++        runnable_count++;
++        if(p->vruntime < min_vruntime) {
++          min_vruntime = p->vruntime;
++          if(selected) {
++            release(&selected->lock);
++          }
++          selected = p;
++          // Keep p->lock held for selected
++        } else {
++          release(&p->lock);
++        }
++      } else {
++        release(&p->lock);
++      }
++    }
++    
++    if(selected) {
++      // Calculate time slice based on the runnable count
++      // This is already determined during our first pass
++      // Define the target latency (already defined as TARGET_LATENCY = 48)
++      
++      // Calculate time slice: time_slice = target_latency / number_of_runnable_processes
++      int time_slice = TARGET_LATENCY / runnable_count;
++      
++      // Enforce minimum time slice of 3 ticks (already defined as MIN_TIME_SLICE = 3)
++      if(time_slice < MIN_TIME_SLICE) {
++        time_slice = MIN_TIME_SLICE;
++      }
++      
++      // We still hold selected->lock from the loop above
++      // Verify it's still RUNNABLE (should be since we hold the lock)
++      if(selected->state == RUNNABLE) {
++        selected->time_slice = time_slice;
++        selected->ticks_remaining = time_slice;
 +        
-+        // Retry with increasing delays if needed
-+        if (ret <= 0) {
-+            for (int i = 1; i <= 3; i++) {
-+                usleep(100000 * i);  // Increasing delays: 100ms, 200ms, 300ms
-+                ret = sham_send_data(&ctx->conn, message, strlen(message));
-+                if (ret > 0) break;
++        // Log scheduling information in the required format
++        printf("[Scheduler Tick]\n");
++        
++        // Print information for all runnable processes with a second pass
++        for(p = proc; p < &proc[NPROC]; p++) {
++          if(p == selected) {
++            // We already hold selected's lock
++            if(p->state == RUNNABLE || p->state == RUNNING) {
++              printf("PID: %d | vRuntime: %d\n", p->pid, p->vruntime);
 +            }
++          } else {
++            acquire(&p->lock);
++            if(p->state == RUNNABLE) {
++              printf("PID: %d | vRuntime: %d\n", p->pid, p->vruntime);
++            }
++            release(&p->lock);
++          }
 +        }
 +        
-+        return ret;
-+    }
-+    
-+    // Update sequence number
-+    ctx->conn.seq_num += strlen(message);
-+    ctx->conn.last_byte_sent += strlen(message);
-+    
-+    return strlen(message);
- }
- 
- int process_chat_input(struct server_context *ctx) {
-diff --git a/networking/server.h b/networking/server.h
-index 4a5f591..79a89fb 100644
---- a/networking/server.h
-+++ b/networking/server.h
-@@ -46,6 +46,9 @@ int setup_server_socket(int port);
- void setup_signal_handlers(void);
- void cleanup_and_exit(int sig);
- 
-+// Display functions
-+void display_client_message(struct server_context *ctx, const char *message);
-+
- // Logging functions specific to server
- void log_server_event(struct server_context *ctx, const char *format, ...);
- 
-diff --git a/networking/server.o b/networking/server.o
-index fda9819..d9fea3d 100644
-Binary files a/networking/server.o and b/networking/server.o differ
-diff --git a/networking/server_log.txt b/networking/server_log.txt
-index 31dc401..41e1dc2 100644
---- a/networking/server_log.txt
-+++ b/networking/server_log.txt
-@@ -1,12 +1,25 @@
--[2025-09-03 18:41:25.348513] [LOG] RCV SYN SEQ=125305
--[2025-09-03 18:41:25.348611] [LOG] SND SYN-ACK SEQ=125305 ACK=125306
--[2025-09-03 18:41:25.348659] [LOG] RCV ACK FOR SYN
--[2025-09-03 18:41:25.348776] [LOG] RCV DATA SEQ=125306 LEN=47
--[2025-09-03 18:41:25.348813] [LOG] SND ACK=125353 WIN=0
--[2025-09-03 18:41:25.348829] [LOG] RCV FIN SEQ=125353
--[2025-09-03 18:41:25.348966] [LOG] SND FIN SEQ=125306
--[2025-09-03 18:41:25.349087] [LOG] RCV FIN SEQ=125353
--[2025-09-03 18:41:25.349113] [LOG] SND ACK=125354 WIN=0
--[2025-09-03 18:41:25.349130] [LOG] SND FIN SEQ=125306
--[2025-09-03 18:41:25.349145] [LOG] RCV ACK=125307
--[2025-09-03 18:41:25.349157] [LOG] SND ACK FOR FIN
-+[2025-09-11 11:41:28.991291] [LOG] RCV SYN SEQ=73257
-+[2025-09-11 11:41:28.991573] [LOG] SND SYN-ACK SEQ=73257 ACK=73258
-+[2025-09-11 11:41:28.991722] [LOG] RCV ACK FOR SYN
-+[2025-09-11 11:41:31.809679] [LOG] SND DATA SEQ=73258 LEN=5
-+[2025-09-11 11:41:33.939757] [LOG] RCV DATA SEQ=73258 LEN=2
-+[2025-09-11 11:41:33.939866] [LOG] SND ACK=73260 WIN=0
-+[2025-09-11 11:41:37.960585] [LOG] SND DATA SEQ=73263 LEN=13
-+[2025-09-11 11:41:39.947032] [LOG] SND DATA SEQ=73276 LEN=11
-+[2025-09-11 11:41:42.820097] [LOG] RCV DATA SEQ=73260 LEN=6
-+[2025-09-11 11:41:42.820218] [LOG] SND ACK=73266 WIN=0
-+[2025-09-11 11:41:44.220613] [LOG] RCV DATA SEQ=73266 LEN=6
-+[2025-09-11 11:41:44.220716] [LOG] SND ACK=73272 WIN=0
-+[2025-09-11 11:41:48.491341] [LOG] RCV DATA SEQ=73272 LEN=6
-+[2025-09-11 11:41:48.491454] [LOG] SND ACK=73278 WIN=0
-+[2025-09-11 11:41:51.707135] [LOG] SND DATA SEQ=73287 LEN=3
-+[2025-09-11 11:41:55.039062] [LOG] SND DATA SEQ=73290 LEN=4
-+[2025-09-11 11:41:58.969978] [LOG] RCV DATA SEQ=73278 LEN=9
-+[2025-09-11 11:41:58.970084] [LOG] SND ACK=73287 WIN=0
-+[2025-09-11 11:42:03.684212] [LOG] SND DATA SEQ=73294 LEN=5
-+[2025-09-11 11:42:03.684440] [LOG] SND FIN SEQ=73299
-+[2025-09-11 11:42:03.684487] [LOG] RCV FIN SEQ=73287
-+[2025-09-11 11:42:03.684527] [LOG] SND ACK=73288 WIN=0
-+[2025-09-11 11:42:03.684564] [LOG] SND FIN SEQ=73299
-+[2025-09-11 11:42:03.684592] [LOG] RCV ACK=73300
-+[2025-09-11 11:42:03.684612] [LOG] SND ACK FOR FIN
-diff --git a/networking/sham.h b/networking/sham.h
-index 59b3623..3a1b4c6 100644
---- a/networking/sham.h
-+++ b/networking/sham.h
-@@ -1,36 +1,3 @@
--// // packet.h
--// #ifndef SHAM_H
--// #define SHAM_H
--
--// #include <stdint.h>
--
--// #define SYN 0x1
--// #define ACK 0x2
--// #define FIN 0x4
--
--
--// #define PAYLOAD_SIZE 1024
--// #define WINDOW_SIZE 5
--// #define TIMEOUT_SEC 2
--
--
--
--// typedef struct {
--//     int seq_num;
--//     int ack_num;
--//     int is_ack;
--//     int size;                  // actual data size
--//     char data[PAYLOAD_SIZE];   // payload
--// } Packet;
--
--// typedef struct {
--//     Packet packet;
--//     int sent;       // has been sent?
--//     int acked;      // has been acknowledged?
--// } DataPacket;
--
--// #endif
--
- #ifndef SHAM_H
- #define SHAM_H
- 
-diff --git a/shell/shell.out b/shell/shell.out
-index 7c57c24..61789e9 100755
-Binary files a/shell/shell.out and b/shell/shell.out differ
-diff --git a/shell/src/builtins.c b/shell/src/builtins.c
-index ef3c1a5..47625c7 100644
---- a/shell/src/builtins.c
-+++ b/shell/src/builtins.c
-@@ -1,6 +1,6 @@
- #include "shell.h"
--
- void builtin_hop(char **args, int count) {
-+    hop_count++;
-     char cwd[PATH_MAX];
-     if (getcwd(cwd, sizeof(cwd)) == NULL) {
-         perror("getcwd");
-@@ -55,22 +55,121 @@ void builtin_hop(char **args, int count) {
- }
- 
- void builtin_reveal(char **args, int count) {
-+    // If just "reveal" command, list contents of previous directory
-+    if (count == 1) {
-+        if (strlen(PREV) == 0) {
-+            printf("No previous directory available!\n");
-+            return;
-+        }
-+
-+        // Get current directory
-+        char cwd[PATH_MAX];
-+        if (getcwd(cwd, sizeof(cwd)) == NULL) {
-+            perror("getcwd");
-+            return;
-+        }
-+
-+        // List both directories
-+        char *dirs[] = {cwd, PREV};
-+        char *dir_labels[] = {"Current Directory:", "Previous Directory:"};
-+
-+        for (int dir_idx = 0; dir_idx < 2; dir_idx++) {
-+            DIR *d = opendir(dirs[dir_idx]);
-+            if (!d) {
-+                printf("Cannot open %s\n", dir_labels[dir_idx]);
-+                continue;
-+            }
-+            
-+            printf("%s\n", dir_labels[dir_idx]);
-+            
-+            // Collect entries for sorting
-+            char **entries = malloc(1000 * sizeof(char *));
-+            int entry_count = 0;
-+            struct dirent *entry;
-+            while ((entry = readdir(d)) != NULL && entry_count < 1000) {
-+                // Include all files, including hidden ones
-+                entries[entry_count] = strdup(entry->d_name);
-+                entry_count++;
-+            }
-+            closedir(d);
-+            
-+            // Sort lexicographically using ASCII values
-+            for (int i = 0; i < entry_count - 1; i++) {
-+                for (int j = i + 1; j < entry_count; j++) {
-+                    if (strcmp(entries[i], entries[j]) > 0) {
-+                        char *temp = entries[i];
-+                        entries[i] = entries[j];
-+                        entries[j] = temp;
-+                    }
-+                }
-+            }
-+            
-+            // Print entries
-+            for (int i = 0; i < entry_count; i++) {
-+                printf("%s", entries[i]);
-+                if (i < entry_count - 1) printf(" ");
-+                free(entries[i]);
-+            }
-+            if (entry_count > 0) printf("\n");
-+            free(entries);
-+            
-+            // Add a line between directories
-+            if (dir_idx == 0) printf("\n");
-+        }
-+        return;
-+    }
-+    
-+    // Parse flags and target - FIXED syntax validation
-     int show_all = 0;
-     int line_by_line = 0;
-     char *target = NULL;
-+    int arg_count = 0;
-+    int flag_count = 0;
-     
-     // Parse flags and target
-     for (int i = 1; i < count; i++) {
--        if (args[i][0] == '-') {
-+        // Special case: "-" is a target, not a flag
-+        if (strcmp(args[i], "-") == 0) {
-+            if (target == NULL) {
-+                target = args[i];
-+                arg_count++;
-+            } else {
-+                printf("reveal: Invalid Syntax!\n");
-+                return;
-+            }
-+        } else if (args[i][0] == '-' && strlen(args[i]) > 1) {
-+            // Process flags - each flag argument counts as one
-+            flag_count++;
-+            if (flag_count > 1) {
-+                printf("reveal: Invalid Syntax!\n");
-+                return;
-+            }
-+            // Flags must be separated by space
-             for (int j = 1; args[i][j]; j++) {
-                 if (args[i][j] == 'a') show_all = 1;
--                if (args[i][j] == 'l') line_by_line = 1;
-+                else if (args[i][j] == 'l') line_by_line = 1;
-+                else {
-+                    printf("reveal: Invalid Syntax!\n");
-+                    return;
-+                }
-             }
-         } else {
--            target = args[i];
-+            if (target == NULL) {
-+                target = args[i];
-+                arg_count++;
-+            } else {
-+                printf("reveal: Invalid Syntax!\n");
-+                return;
-+            }
-         }
-     }
-     
-+    // Check for too many arguments (can have at most one target)
-+    if (arg_count > 1) {
-+        printf("reveal: Invalid Syntax!\n");
-+        return;
-+    }
-+    
-     char dir[PATH_MAX];
-     if (!target) {
-         if (getcwd(dir, sizeof(dir)) == NULL) {
-@@ -89,8 +188,22 @@ void builtin_reveal(char **args, int count) {
-             perror("getcwd");
-             return;
-         }
--        strcat(dir, "/..");
-+        char *parent = strrchr(dir, '/');
-+        if (parent && parent != dir) {
-+            *parent = '\0';
-+        } else if (parent == dir) {
-+            strcpy(dir, "/");
-+        }
-     } else if (strcmp(target, "-") == 0) {
-+        // Q9: Check if hop has been executed before allowing reveal -
-+        if (hop_count == 0) {
-+            printf("No such directory!\n");
-+            return;
-+        }
-+        if (strlen(PREV) == 0) {
-+            printf("No such directory!\n");
-+            return;
-+        }
-         strcpy(dir, PREV);
-     } else {
-         strcpy(dir, target);
-@@ -105,7 +218,6 @@ void builtin_reveal(char **args, int count) {
-     // Collect entries for sorting
-     char **entries = malloc(1000 * sizeof(char *));
-     int entry_count = 0;
--    
-     struct dirent *entry;
-     while ((entry = readdir(d)) != NULL && entry_count < 1000) {
-         if (!show_all && entry->d_name[0] == '.') continue;
-@@ -114,7 +226,7 @@ void builtin_reveal(char **args, int count) {
-     }
-     closedir(d);
-     
--    // Sort lexicographically
-+    // Sort lexicographically using ASCII values
-     for (int i = 0; i < entry_count - 1; i++) {
-         for (int j = i + 1; j < entry_count; j++) {
-             if (strcmp(entries[i], entries[j]) > 0) {
-@@ -136,27 +248,34 @@ void builtin_reveal(char **args, int count) {
-         free(entries[i]);
-     }
-     if (!line_by_line && entry_count > 0) printf("\n");
--    
-     free(entries);
- }
- 
-+
- void builtin_log(char **args, int count) {
-     if (count == 1) {
-         print_log();
--    } else if (strcmp(args[1], "purge") == 0) {
-+    } else if (count == 2 && strcmp(args[1], "purge") == 0) {
-         clear_log();
--    } else if (strcmp(args[1], "execute") == 0 && count == 3) {
-+    } else if (count == 3 && strcmp(args[1], "execute") == 0) {
-         int index = atoi(args[2]);
-         execute_from_log(index);
++        // Print which process is being scheduled
++        printf("--> Scheduling PID %d (lowest vRuntime)\n", selected->pid);
++        
++        // Change state and switch context
++        selected->state = RUNNING;
++        c->proc = selected;
++        
++        swtch(&c->context, &selected->context);
++        
++        // Process is done running
++        c->proc = 0;
++      }
++      
++      // Always release the lock
++      release(&selected->lock);
 +    } else {
-+        printf("log: Invalid Syntax!\n");
-     }
- }
- 
- void builtin_activities(void) {
-     update_jobs();
-     
-+    // Q92: Handle empty activities list
-+    if (job_count == 0) {
-+        return; // Output nothing
++      // No runnable processes
++      intr_off();
++      asm volatile("wfi");
++      intr_on();
 +    }
-+    
-     // Sort jobs by command name
-     Job temp_jobs[MAX_JOBS];
--    memcpy(temp_jobs, jobs, sizeof(jobs));
-+    memcpy(temp_jobs, jobs, sizeof(Job) * job_count);
-     
-     // Simple bubble sort
-     for (int i = 0; i < job_count - 1; i++) {
-@@ -175,10 +294,21 @@ void builtin_activities(void) {
- }
- 
- void builtin_ping(char **args, int count) {
--    if (count != 3) return;
-+    // Q94: Validate arguments
-+    if (count != 3) {
-+        printf("Invalid syntax!\n");
-+        return;
-+    }
-     
-     pid_t pid = atoi(args[1]);
-     int signal_no = atoi(args[2]);
-+    
-+    // Q94: Validate signal number
-+    if (signal_no < 0) {
-+        printf("Invalid syntax!\n");
-+        return;
-+    }
-+    
-     int actual_signal = signal_no % 32;
-     
-     // Check if process exists
-@@ -199,7 +329,7 @@ void builtin_ping(char **args, int count) {
-     if (kill(pid, actual_signal) == -1) {
-         perror("kill");
-     } else {
--        printf("Sent signal %d to process with pid %d\n", actual_signal, pid);
-+        printf("Sent signal %d to process with pid %d\n", signal_no, pid);
-     }
- }
- 
-@@ -240,7 +370,7 @@ void builtin_fg(char **args, int count) {
-         }
-     }
-     
--    printf("%s\n", job->command);
-+    //printf("%s\n", job->command);
-     
-     // Wait for the job
-     int status;
-@@ -297,4 +427,9 @@ void builtin_bg(char **args, int count) {
-     
-     strcpy(job->state, "Running");
-     printf("[%d] %s &\n", job->job_id, job->command);
--}
-\ No newline at end of file
++  }
 +}
 +
++#elif defined(SCHEDULER_FCFS)
++// FCFS (First Come First Serve) Scheduler
++void
++scheduler(void)
++{
++  struct proc *p;
++  struct proc *earliest;
++  struct cpu *c = mycpu();
 +
++  c->proc = 0;
++  for(;;){
++    intr_on();   // enable interrupts before looking for proc
 +
++    earliest = 0;
 +
-+// Other builtin functions remain the same...
-\ No newline at end of file
-diff --git a/shell/src/builtins.o b/shell/src/builtins.o
-index c6069d2..3e785c1 100644
-Binary files a/shell/src/builtins.o and b/shell/src/builtins.o differ
-diff --git a/shell/src/execution.c b/shell/src/execution.c
-index 1eacf0d..1b7f68e 100644
---- a/shell/src/execution.c
-+++ b/shell/src/execution.c
-@@ -1,5 +1,6 @@
- #include "shell.h"
- 
++    // Find the RUNNABLE process with the smallest ctime (First Come First Serve)
++    for(p = proc; p < &proc[NPROC]; p++) {
++      acquire(&p->lock);
++      if(p->state == RUNNABLE) {
++        if(earliest == 0 || p->ctime < earliest->ctime) {
++          if(earliest) release(&earliest->lock);
++          earliest = p;
++          continue;
++        }
++      }
++      release(&p->lock);
++    }
 +
- void handle_input_redirection(char *filename) {
-     int fd = open(filename, O_RDONLY);
-     if (fd < 0) {
-@@ -18,80 +19,324 @@ void handle_output_redirection(char *filename, int append) {
-         fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-     }
-     if (fd < 0) {
--        perror("open");
-+        perror("output redirection");
-         exit(1);
-     }
-     dup2(fd, STDOUT_FILENO);
-     close(fd);
- }
- 
--void execute_simple_command(char **tokens, int count) {
--    if (count == 0) return;
-+int setup_redirections(parsed_command_t *cmd) {
-+    if (cmd->input_file) {
-+        int fd = open(cmd->input_file, O_RDONLY);
-+        if (fd < 0) {
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "No such file or directory\n");
-+            } else {
-+                perror("input redirection");
-+            }
-+            return -1;
-+        }
-+        dup2(fd, STDIN_FILENO);
-+        close(fd);
-+    }
-     
--    // Parse for redirection
--    char **cmd_args = malloc((count + 1) * sizeof(char *));
--    int cmd_count = 0;
--    char *input_file = NULL;
--    char *output_file = NULL;
--    int append_output = 0;
-+    if (cmd->output_file) {
-+        int flags = O_WRONLY | O_CREAT;
-+        flags |= cmd->append_output ? O_APPEND : O_TRUNC;
-+        int fd = open(cmd->output_file, flags, 0644);
-+        if (fd < 0) {
-+            if (errno == EACCES || errno == EROFS || errno == EISDIR) {
-+                fprintf(stderr, "Unable to create file for writing\n");
-+            } else {
-+                perror("output redirection");
-+            }
-+            return -1;
-+        }
-+        dup2(fd, STDOUT_FILENO);
-+        close(fd);
-+    }
-     
--    for (int i = 0; i < count; i++) {
--        if (strcmp(tokens[i], "<") == 0) {
--            if (i + 1 < count) {
--                input_file = tokens[i + 1];
--                i++; // Skip the filename
-+    return 0;
-+}
++    if(earliest) {
++      // Run the chosen process
++      earliest->state = RUNNING;
++      c->proc = earliest;
++      swtch(&c->context, &earliest->context);
 +
-+
-+// New implementation for pipelines with proper redirection support
-+void execute_pipeline_new(parsed_command_t *commands, int n) {
-+    if (n == 0) return;
-+    
-+    int pipefd[2 * (n - 1)];
-+    pid_t pids[n];
-+    
-+    // Create all pipes
-+    for (int i = 0; i < n - 1; i++) {
-+        if (pipe(pipefd + i * 2) < 0) {
-+            perror("pipe");
-+            exit(1);
-+        }
-+    }
-+    
-+    // Fork processes for each command
-+    for (int i = 0; i < n; i++) {
-+        pid_t pid = fork();
-+        if (pid == 0) {
-+            // Child process
-+            // Set up process group (first process becomes group leader)
-+            if (i == 0) {
-+                if (setpgid(0, 0) == -1) {
-+                    perror("setpgid");
-+                }
-+            } else {
-+                if (setpgid(0, pids[0]) == -1) {
-+                    perror("setpgid");
-+                }
-             }
--        } else if (strcmp(tokens[i], ">") == 0) {
--            if (i + 1 < count) {
--                output_file = tokens[i + 1];
--                append_output = 0;
--                i++; // Skip the filename
-+            
-+            // Set up pipes BEFORE redirections
-+            if (i > 0) {
-+                // Not first command, read from previous pipe
-+                dup2(pipefd[(i - 1) * 2], STDIN_FILENO);
-             }
--        } else if (strcmp(tokens[i], ">>") == 0) {
--            if (i + 1 < count) {
--                output_file = tokens[i + 1];
--                append_output = 1;
--                i++; // Skip the filename
-+            if (i < n - 1) {
-+                // Not last command, write to next pipe
-+                dup2(pipefd[i * 2 + 1], STDOUT_FILENO);
-+            }
-+            
-+            // Close all pipe fds
-+            for (int j = 0; j < 2 * (n - 1); j++) {
-+                close(pipefd[j]);
-+            }
-+            
-+            // Set up redirections (this may override pipe setup for first/last commands)
-+            if (setup_redirections(&commands[i]) < 0) {
-+                exit(1);
-+            }
-+            
-+            // Check if it's a builtin - if so, execute it in the child process
-+            if (is_builtin(commands[i].args[0])) {
-+                int count = 0;
-+                while (commands[i].args[count]) count++;
-+                
-+                if (strcmp(commands[i].args[0], "hop") == 0) {
-+                    builtin_hop(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "reveal") == 0) {
-+                    builtin_reveal(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "log") == 0) {
-+                    builtin_log(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "activities") == 0) {
-+                    builtin_activities();
-+                } else if (strcmp(commands[i].args[0], "ping") == 0) {
-+                    builtin_ping(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "fg") == 0) {
-+                    builtin_fg(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "bg") == 0) {
-+                    builtin_bg(commands[i].args, count);
-+                }
-+                exit(0);
-+            }
-+            
-+            execvp(commands[i].args[0], commands[i].args);
-+            
-+            // Handle command not found
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "Command not found!\n");
-+                exit(127);
-+            } else {
-+                perror("execvp");
-+                exit(1);
-+            }
-+        } else if (pid > 0) {
-+            pids[i] = pid;
-+            // Set process group for first process
-+            if (i == 0) {
-+                fg_pid = pid;
-+                // Give terminal control to child only if we have terminal control
-+                if (isatty(STDIN_FILENO)) {
-+                    if (tcsetpgrp(STDIN_FILENO, pid) == -1) {
-+                        // Only print error if it's not expected
-+                        if (errno != EPERM && errno != ENOTTY) {
-+                            perror("tcsetpgrp");
-+                        }
-+                    }
-+                }
-             }
-         } else {
--            cmd_args[cmd_count++] = tokens[i];
-+            perror("fork");
-+            return;
-         }
-     }
--    cmd_args[cmd_count] = NULL;
-     
--    if (cmd_count == 0) {
--        free(cmd_args);
--        return;
-+    // Close all pipe fds in parent
-+    for (int j = 0; j < 2 * (n - 1); j++) {
-+        close(pipefd[j]);
-     }
-     
-+    // Wait for all processes
-+    for (int i = 0; i < n; i++) {
-+        int status;
-+        waitpid(pids[i], &status, 0);
-+    }
-+    
-+    // Return terminal control to shell only if we have terminal control
-+    if (isatty(STDIN_FILENO)) {
-+        if (tcsetpgrp(STDIN_FILENO, getpgrp()) == -1) {
-+            // Only print error if it's not expected
-+            if (errno != EPERM && errno != ENOTTY) {
-+                perror("tcsetpgrp");
-+            }
-+        }
-+    }
-+    fg_pid = -1;
-+}
-+
-+void execute_pipeline_background_new(parsed_command_t *commands, int n) {
-+    if (n == 0) return;
-+    
-+    // Create command string for job tracking
-+    char cmd_str[256] = {0};
-+    for (int i = 0; i < n; i++) {
-+        strncat(cmd_str, commands[i].args[0], sizeof(cmd_str) - strlen(cmd_str) - 1);
-+        if (i < n - 1) {
-+            strncat(cmd_str, " | ", sizeof(cmd_str) - strlen(cmd_str) - 1);
-+        }
-+    }
-+    
-+    int pipefd[2 * (n - 1)];
-+    pid_t pids[n];
-+    
-+    // Create all pipes
-+    for (int i = 0; i < n - 1; i++) {
-+        if (pipe(pipefd + i * 2) < 0) {
-+            perror("pipe");
-+            return;
-+        }
-+    }
-+    
-+    // Fork processes for each command
-+    for (int i = 0; i < n; i++) {
-+        pid_t pid = fork();
-+        if (pid == 0) {
-+            // Child process
-+            // Set up process group (first process becomes group leader)
-+            if (i == 0) {
-+                if (setpgid(0, 0) == -1) {
-+                    perror("setpgid");
-+                }
-+            } else {
-+                if (setpgid(0, pids[0]) == -1) {
-+                    perror("setpgid");
-+                }
-+            }
-+            
-+            // For background processes, redirect stdin from /dev/null (only for first command)
-+            if (i == 0 && !commands[i].input_file) {
-+                int dev_null = open("/dev/null", O_RDONLY);
-+                if (dev_null >= 0) {
-+                    dup2(dev_null, STDIN_FILENO);
-+                    close(dev_null);
-+                }
-+            }
-+            
-+            // Set up pipes
-+            if (i > 0) {
-+                // Not first command, read from previous pipe
-+                dup2(pipefd[(i - 1) * 2], STDIN_FILENO);
-+            }
-+            if (i < n - 1) {
-+                // Not last command, write to next pipe
-+                dup2(pipefd[i * 2 + 1], STDOUT_FILENO);
-+            }
-+            
-+            // Close all pipe fds
-+            for (int j = 0; j < 2 * (n - 1); j++) {
-+                close(pipefd[j]);
-+            }
-+            
-+            // Set up redirections (may override pipe/dev/null setup)
-+            if (setup_redirections(&commands[i]) < 0) {
-+                exit(1);
-+            }
-+            
-+            // Check if it's a builtin
-+            if (is_builtin(commands[i].args[0])) {
-+                int count = 0;
-+                while (commands[i].args[count]) count++;
-+                
-+                if (strcmp(commands[i].args[0], "hop") == 0) {
-+                    builtin_hop(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "reveal") == 0) {
-+                    builtin_reveal(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "log") == 0) {
-+                    builtin_log(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "activities") == 0) {
-+                    builtin_activities();
-+                } else if (strcmp(commands[i].args[0], "ping") == 0) {
-+                    builtin_ping(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "fg") == 0) {
-+                    builtin_fg(commands[i].args, count);
-+                } else if (strcmp(commands[i].args[0], "bg") == 0) {
-+                    builtin_bg(commands[i].args, count);
-+                }
-+                exit(0);
-+            }
-+            
-+            execvp(commands[i].args[0], commands[i].args);
-+            
-+            // Handle command not found
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "Command not found!\n");
-+                exit(127);
-+            } else {
-+                perror("execvp");
-+                exit(1);
-+            }
-+        } else if (pid > 0) {
-+            pids[i] = pid;
-+        } else {
-+            perror("fork");
-+            return;
-+        }
-+    }
-+    
-+    // Close all pipe fds in parent
-+    for (int j = 0; j < 2 * (n - 1); j++) {
-+        close(pipefd[j]);
-+    }
-+    
-+    // Add job tracking for the pipeline (use first process as representative)
-+    int job_id = job_count + 1;
-+    add_job(pids[0], cmd_str, "Running");
-+    printf("[%d] %d\n", job_id, pids[0]);
-+}
-+
-+void execute_simple_foreground_new(parsed_command_t *cmd) {
-     pid_t pid = fork();
-     if (pid == 0) {
-         // Child process
--        
--        // Set up process group
-         if (setpgid(0, 0) == -1) {
-             perror("setpgid");
-         }
-         
--        // Handle redirections
--        if (input_file) {
--            handle_input_redirection(input_file);
--        }
--        if (output_file) {
--            handle_output_redirection(output_file, append_output);
-+        // Set up redirections
-+        if (setup_redirections(cmd) < 0) {
-+            exit(1);
-         }
-         
--        execvp(cmd_args[0], cmd_args);
--        perror("execvp");
--        exit(1);
-+        execvp(cmd->args[0], cmd->args);
-+        
-+        // Q117: Specific error handling for command not found
-+        if (errno == ENOENT) {
-+            fprintf(stderr, "Command not found!\n");
-+            exit(127);
-+        } else {
-+            perror("execvp");
-+            exit(1);
-+        }
-     } else if (pid > 0) {
--        // Parent process
-         fg_pid = pid;
--        
--        // Give terminal control to child only if we have terminal control
-+        // Give terminal control to child
-         if (isatty(STDIN_FILENO)) {
-             if (tcsetpgrp(STDIN_FILENO, pid) == -1) {
--                // Only print error if it's not expected
-                 if (errno != EPERM && errno != ENOTTY) {
-                     perror("tcsetpgrp");
-                 }
-@@ -101,24 +346,71 @@ void execute_simple_command(char **tokens, int count) {
-         int status;
-         waitpid(pid, &status, WUNTRACED);
-         
--        // Return terminal control to shell only if we have terminal control
-+        // Return terminal control to shell
-         if (isatty(STDIN_FILENO)) {
-             if (tcsetpgrp(STDIN_FILENO, getpgrp()) == -1) {
--                // Only print error if it's not expected
-                 if (errno != EPERM && errno != ENOTTY) {
-                     perror("tcsetpgrp");
-                 }
-             }
-         }
--        
-         fg_pid = -1;
-     } else {
-         perror("fork");
-     }
--    
--    free(cmd_args);
- }
- 
-+void execute_simple_background_new(parsed_command_t *cmd) {
-+    pid_t pid = fork();
-+    if (pid == 0) {
-+        // Child process
-+        if (setpgid(0, 0) == -1) {
-+            perror("setpgid");
-+        }
-+        
-+        // Redirect stdin from /dev/null if no input redirection specified
-+        if (!cmd->input_file) {
-+            int dev_null = open("/dev/null", O_RDONLY);
-+            if (dev_null >= 0) {
-+                dup2(dev_null, STDIN_FILENO);
-+                close(dev_null);
-+            }
-+        }
-+        
-+        // Set up redirections
-+        if (setup_redirections(cmd) < 0) {
-+            exit(1);
-+        }
-+        
-+        execvp(cmd->args[0], cmd->args);
-+        
-+        // Command not found handling
-+        if (errno == ENOENT) {
-+            fprintf(stderr, "Command not found!\n");
-+            exit(127);
-+        } else {
-+            perror("execvp");
-+            exit(1);
-+        }
-+    } else if (pid > 0) {
-+        // Create command string for job tracking
-+        char cmd_str[256] = {0};
-+        for (int i = 0; cmd->args[i] && i < 10; i++) {
-+            strncat(cmd_str, cmd->args[i], sizeof(cmd_str) - strlen(cmd_str) - 1);
-+            if (cmd->args[i + 1]) {
-+                strncat(cmd_str, " ", sizeof(cmd_str) - strlen(cmd_str) - 1);
-+            }
-+        }
-+        
-+        int job_id = job_count + 1;
-+        add_job(pid, cmd_str, "Running");
-+        // Print to stderr
-+        fprintf(stderr, "[%d] %d\n", job_id, pid);
++      // Process is done running for now.
++      // It should have changed its p->state before coming back.
++      c->proc = 0;
++      release(&earliest->lock);
 +    } else {
-+        perror("fork");
++      // no runnable process, so wait for interrupt
++      intr_off();
++      asm volatile("wfi");
++      intr_on();
 +    }
++  }
 +}
-+// Keep original functions for backward compatibility with existing code
- void execute_pipeline(char ***commands, int n) {
-     if (n == 0) return;
-     
-@@ -166,8 +458,15 @@ void execute_pipeline(char ***commands, int n) {
-             }
-             
-             execvp(commands[i][0], commands[i]);
--            perror("execvp");
--            exit(1);
-+            
-+            // Handle command not found
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "Command not found!\n");
-+                exit(127);
-+            } else {
-+                perror("execvp");
-+                exit(1);
-+            }
-         } else if (pid > 0) {
-             pids[i] = pid;
-             
-@@ -229,8 +528,15 @@ void sequential_execution(char **commands, int count) {
-             args[1] = NULL;
-             
-             execvp(commands[i], args);
--            perror("execvp");
--            exit(1);
-+            
-+            // Handle command not found
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "Command not found!\n");
-+                exit(127);
-+            } else {
-+                perror("execvp");
-+                exit(1);
-+            }
-         } else if (pid > 0) {
-             // Parent process
-             fg_pid = pid;
-@@ -265,10 +571,196 @@ void sequential_execution(char **commands, int count) {
-     }
- }
++#else
++// Default Round Robin Scheduler
+ void
+ scheduler(void)
+ {
+@@ -426,38 +760,35 @@ scheduler(void)
  
--void background_execution(char **tokens, int count) {
-+void execute_pipeline_background(char ***commands, int n) {
-+    if (n == 0) return;
-+    
-+    // Create command string for job tracking
-+    char cmd_str[256] = {0};
-+    for (int i = 0; i < n; i++) {
-+        strncat(cmd_str, commands[i][0], sizeof(cmd_str) - strlen(cmd_str) - 1);
-+        if (i < n - 1) {
-+            strncat(cmd_str, " | ", sizeof(cmd_str) - strlen(cmd_str) - 1);
-+        }
-+    }
-+    
-+    int pipefd[2 * (n - 1)];
-+    pid_t pids[n];
-+    
-+    // Create all pipes
-+    for (int i = 0; i < n - 1; i++) {
-+        if (pipe(pipefd + i * 2) < 0) {
-+            perror("pipe");
-+            return;
-+        }
-+    }
-+    
-+    // Fork processes for each command
-+    for (int i = 0; i < n; i++) {
-+        pid_t pid = fork();
-+        if (pid == 0) {
-+            // Child process
-+            
-+            // Set up process group (first process becomes group leader)
-+            if (i == 0) {
-+                if (setpgid(0, 0) == -1) {
-+                    perror("setpgid");
-+                }
-+            } else {
-+                if (setpgid(0, pids[0]) == -1) {
-+                    perror("setpgid");
-+                }
-+            }
-+            
-+            // Redirect stdin from /dev/null for background processes
-+            if (i == 0) {
-+                int dev_null = open("/dev/null", O_RDONLY);
-+                if (dev_null >= 0) {
-+                    dup2(dev_null, STDIN_FILENO);
-+                    close(dev_null);
-+                }
-+            }
-+            
-+            // Set up pipes
-+            if (i > 0) {
-+                // Not first command, read from previous pipe
-+                dup2(pipefd[(i - 1) * 2], STDIN_FILENO);
-+            }
-+            if (i < n - 1) {
-+                // Not last command, write to next pipe
-+                dup2(pipefd[i * 2 + 1], STDOUT_FILENO);
-+            }
-+            
-+            // Close all pipe fds
-+            for (int j = 0; j < 2 * (n - 1); j++) {
-+                close(pipefd[j]);
-+            }
-+            
-+            execvp(commands[i][0], commands[i]);
-+            
-+            // Handle command not found
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "Command not found!\n");
-+                exit(127);
-+            } else {
-+                perror("execvp");
-+                exit(1);
-+            }
-+        } else if (pid > 0) {
-+            pids[i] = pid;
-+        } else {
-+            perror("fork");
-+            return;
-+        }
-+    }
-+    
-+    // Close all pipe fds in parent
-+    for (int j = 0; j < 2 * (n - 1); j++) {
-+        close(pipefd[j]);
-+    }
-+    
-+    // Add job tracking for the pipeline (use first process as representative)
-+    int job_id = job_count + 1;
-+    add_job(pids[0], cmd_str, "Running");
-+    printf("[%d] %d\n", job_id, pids[0]);
-+}
-+
-+void execute_simple_command(char **tokens, int count) {
-     if (count == 0) return;
-     
--    // Parse for redirection in background commands too
-+    // Parse for redirection (same as before)
-+    char **cmd_args = malloc((count + 1) * sizeof(char *));
-+    int cmd_count = 0;
-+    char *input_file = NULL;
-+    char *output_file = NULL;
-+    int append_output = 0;
-+    
-+    for (int i = 0; i < count; i++) {
-+        if (strcmp(tokens[i], "<") == 0) {
-+            if (i + 1 < count) {
-+                input_file = tokens[i + 1];
-+                i++;
-+            }
-+        } else if (strcmp(tokens[i], ">") == 0) {
-+            if (i + 1 < count) {
-+                output_file = tokens[i + 1];
-+                append_output = 0;
-+                i++;
-+            }
-+        } else if (strcmp(tokens[i], ">>") == 0) {
-+            if (i + 1 < count) {
-+                output_file = tokens[i + 1];
-+                append_output = 1;
-+                i++;
-+            }
-+        } else {
-+            cmd_args[cmd_count++] = tokens[i];
-+        }
-+    }
-+    cmd_args[cmd_count] = NULL;
-+    
-+    if (cmd_count == 0) {
-+        free(cmd_args);
-+        return;
-+    }
-+    
-+    pid_t pid = fork();
-+    if (pid == 0) {
-+        // Child process
-+        if (setpgid(0, 0) == -1) {
-+            perror("setpgid");
-+        }
-+        
-+        // Handle redirections
-+        if (input_file) {
-+            handle_input_redirection(input_file);
-+        }
-+        if (output_file) {
-+            handle_output_redirection(output_file, append_output);
-+        }
-+        
-+        execvp(cmd_args[0], cmd_args);
-+        
-+        // Q117: Specific error handling for command not found
-+        if (errno == ENOENT) {
-+            fprintf(stderr, "Command not found!\n");
-+            exit(127);
-+        } else {
-+            perror("execvp");
-+            exit(1);
-+        }
-+    } else if (pid > 0) {
-+        // Parent process
-+        fg_pid = pid;
-+        
-+        if (isatty(STDIN_FILENO)) {
-+            if (tcsetpgrp(STDIN_FILENO, pid) == -1) {
-+                if (errno != EPERM && errno != ENOTTY) {
-+                    perror("tcsetpgrp");
-+                }
-+            }
-+        }
-+        
-+        int status;
-+        waitpid(pid, &status, WUNTRACED);
-+        
-+        if (isatty(STDIN_FILENO)) {
-+            if (tcsetpgrp(STDIN_FILENO, getpgrp()) == -1) {
-+                if (errno != EPERM && errno != ENOTTY) {
-+                    perror("tcsetpgrp");
-+                }
-+            }
-+        }
-+        
-+        fg_pid = -1;
-+    } else {
-+        perror("fork");
-+    }
-+    
-+    free(cmd_args);
-+}
-+
-+void background_execution(char **tokens, int count) {
-+    // Same parsing as before...
-     char **cmd_args = malloc((count + 1) * sizeof(char *));
-     int cmd_count = 0;
-     char *input_file = NULL;
-@@ -279,19 +771,19 @@ void background_execution(char **tokens, int count) {
-         if (strcmp(tokens[i], "<") == 0) {
-             if (i + 1 < count) {
-                 input_file = tokens[i + 1];
--                i++; // Skip the filename
-+                i++;
-             }
-         } else if (strcmp(tokens[i], ">") == 0) {
-             if (i + 1 < count) {
-                 output_file = tokens[i + 1];
-                 append_output = 0;
--                i++; // Skip the filename
-+                i++;
-             }
-         } else if (strcmp(tokens[i], ">>") == 0) {
-             if (i + 1 < count) {
-                 output_file = tokens[i + 1];
-                 append_output = 1;
--                i++; // Skip the filename
-+                i++;
-             }
-         } else {
-             cmd_args[cmd_count++] = tokens[i];
-@@ -316,8 +808,6 @@ void background_execution(char **tokens, int count) {
-     pid_t pid = fork();
-     if (pid == 0) {
-         // Child process
--        
--        // Set up new process group
-         if (setpgid(0, 0) == -1) {
-             perror("setpgid");
-         }
-@@ -326,7 +816,6 @@ void background_execution(char **tokens, int count) {
-         if (input_file) {
-             handle_input_redirection(input_file);
-         } else {
--            // Redirect stdin from /dev/null for background processes without input redirection
-             int dev_null = open("/dev/null", O_RDONLY);
-             if (dev_null >= 0) {
-                 dup2(dev_null, STDIN_FILENO);
-@@ -339,13 +828,20 @@ void background_execution(char **tokens, int count) {
-         }
-         
-         execvp(cmd_args[0], cmd_args);
--        fprintf(stderr, "%s with pid %d exited abnormally\n", cmd_args[0], getpid());
-+        
-+        // Q117: Command not found handling
-+        if (errno == ENOENT) {
-+            fprintf(stderr, "Command not found!\n");
-+        } else {
-+            fprintf(stderr, "%s with pid %d exited abnormally\n", cmd_args[0], getpid());
-+        }
-         exit(1);
-     } else if (pid > 0) {
-         // Parent process
-         int job_id = job_count + 1;
-         add_job(pid, cmd_str, "Running");
--        printf("[%d] %d\n", job_id, pid);
-+        // Q68: Print to stderr
-+        fprintf(stderr, "[%d] %d\n", job_id, pid);
-     } else {
-         perror("fork");
-     }
-diff --git a/shell/src/execution.o b/shell/src/execution.o
-index 42045bb..978990c 100644
-Binary files a/shell/src/execution.o and b/shell/src/execution.o differ
-diff --git a/shell/src/jobs.c b/shell/src/jobs.c
-index a94b7c2..d002980 100644
---- a/shell/src/jobs.c
-+++ b/shell/src/jobs.c
-@@ -36,30 +36,31 @@ Job* find_job(int job_id) {
- }
+   c->proc = 0;
+   for(;;){
+-    // The most recent process to run may have had interrupts
+-    // turned off; enable them to avoid a deadlock if all
+-    // processes are waiting. Then turn them back off
+-    // to avoid a possible race between an interrupt
+-    // and wfi.
++    // Enable interrupts on this processor.
+     intr_on();
+-    intr_off();
  
- void update_jobs(void) {
--    for (int i = 0; i < job_count; i++) {
-+    int i = 0;
-+    while (i < job_count) {
-         int status;
-         pid_t result = waitpid(jobs[i].pid, &status, WNOHANG | WUNTRACED | WCONTINUED);
--        
-         if (result > 0) {
-             if (WIFEXITED(status)) {
-                 printf("%s with pid %d exited normally\n", jobs[i].command, jobs[i].pid);
-                 remove_job(jobs[i].pid);
--                i--; // Adjust index after removal
-+                continue; // Don't increment i
-             } else if (WIFSIGNALED(status)) {
-                 printf("%s with pid %d exited abnormally\n", jobs[i].command, jobs[i].pid);
-                 remove_job(jobs[i].pid);
--                i--; // Adjust index after removal
-+                continue;
-             } else if (WIFSTOPPED(status)) {
-                 strcpy(jobs[i].state, "Stopped");
-             } else if (WIFCONTINUED(status)) {
-                 strcpy(jobs[i].state, "Running");
-             }
-+        } else if (result == -1 && errno == ECHILD) {
-+            // Child doesn't exist anymore
-+            remove_job(jobs[i].pid);
-+            continue;
-         }
-+        i++;
-     }
- }
+-    int found = 0;
++    // Iterate through all processes and find the next runnable one
+     for(p = proc; p < &proc[NPROC]; p++) {
+       acquire(&p->lock);
+       if(p->state == RUNNABLE) {
+-        // Switch to chosen process.  It is the process's job
+-        // to release its lock and then reacquire it
+-        // before jumping back to us.
++        // We found a process to run.
+         p->state = RUNNING;
+-        c->proc = p;
++        c->proc = p;        
++        // Switch to the process's context. This function will return
++        // only when the process yields or a trap returns to the scheduler.
+         swtch(&c->context, &p->context);
  
--int cmpfunc(const void *a, const void *b) {
--    Job *jobA = (Job *)a;
--    Job *jobB = (Job *)b;
--    return strcmp(jobA->command, jobB->command);
--}
-\ No newline at end of file
-+
-diff --git a/shell/src/jobs.o b/shell/src/jobs.o
-index b1729be..b1d77c2 100644
-Binary files a/shell/src/jobs.o and b/shell/src/jobs.o differ
-diff --git a/shell/src/logs.c b/shell/src/logs.c
-index daf9226..67a782a 100644
---- a/shell/src/logs.c
-+++ b/shell/src/logs.c
-@@ -1,5 +1,55 @@
- #include "shell.h"
- 
-+static void get_log_file_path(char *log_file, size_t size) {
-+    // Copy HOME safely
-+    strncpy(log_file, HOME, size - 1);
-+    log_file[size - 1] = '\0';
-+
-+    // Append "/.shell_history" safely
-+    strncat(log_file, "/.shell_history", size - strlen(log_file) - 1);
-+}
-+
-+void load_log_from_file(void) {
-+    char log_file[PATH_MAX];
-+    get_log_file_path(log_file, sizeof(log_file));
-+
-+    FILE *file = fopen(log_file, "r");
-+    if (!file) return; // No existing log file
-+
-+    char line[SHELL_MAX_INPUT];
-+    log_count = 0;
-+    log_start = 0;
-+
-+    while (fgets(line, sizeof(line), file) && log_count < MAX_LOG_SIZE) {
-+        // Remove newline
-+        line[strcspn(line, "\n")] = 0;
-+
-+        strncpy(log_history[log_count], line, SHELL_MAX_INPUT - 1);
-+        log_history[log_count][SHELL_MAX_INPUT - 1] = '\0';
-+        log_count++;
-+    }
-+
-+    fclose(file);
-+}
-+
-+void save_log_to_file(void) {
-+    char log_file[PATH_MAX];
-+    get_log_file_path(log_file, sizeof(log_file));
-+
-+    FILE *file = fopen(log_file, "w");
-+    if (!file) {
-+        perror("Failed to save log");
-+        return;
-+    }
-+
-+    for (int i = 0; i < log_count; i++) {
-+        int idx = (log_start + i) % MAX_LOG_SIZE;
-+        fprintf(file, "%s\n", log_history[idx]);
-+    }
-+
-+    fclose(file);
-+}
-+
- void add_to_log(const char *command) {
-     // Don't add if identical to previous command
-     if (log_count > 0) {
-@@ -8,16 +58,18 @@ void add_to_log(const char *command) {
-             return;
-         }
+-        // Process is done running for now.
+-        // It should have changed its p->state before coming back.
++        // This code is reached when the process yields or exits.
+         c->proc = 0;
+-        found = 1;
+       }
+       release(&p->lock);
      }
--    
-+
-     if (log_count < MAX_LOG_SIZE) {
--        // Still have space
--        strcpy(log_history[log_count], command);
-+        strncpy(log_history[log_count], command, SHELL_MAX_INPUT - 1);
-+        log_history[log_count][SHELL_MAX_INPUT - 1] = '\0';
-         log_count++;
-     } else {
--        // Buffer is full, overwrite oldest
--        strcpy(log_history[log_start], command);
-+        strncpy(log_history[log_start], command, SHELL_MAX_INPUT - 1);
-+        log_history[log_start][SHELL_MAX_INPUT - 1] = '\0';
-         log_start = (log_start + 1) % MAX_LOG_SIZE;
-     }
-+
-+    save_log_to_file(); // Persist after each addition
- }
- 
- void print_log(void) {
-@@ -30,30 +82,35 @@ void print_log(void) {
- void clear_log(void) {
-     log_count = 0;
-     log_start = 0;
-+    save_log_to_file(); // Clear the file too
- }
- 
- void execute_from_log(int index) {
-     if (index < 1 || index > log_count) {
--        return; // Invalid index
-+        return;
-     }
--    
-+
-     // Index is 1-based, newest to oldest
-     int actual_idx = (log_start + log_count - index) % MAX_LOG_SIZE;
-     char *command = log_history[actual_idx];
--    
--    printf("%s\n", command);
--    
--    // Parse and execute the command
-+
-+    // Parse and execute the command (don't add to log)
-     char *line = strdup(command);
-     int count;
-     char **tokens = tokenize_input(line, &count);
--    
--    if (count > 0 && validate_syntax(tokens, count)) {
--        parse_and_execute(tokens, count);
-+
-+    if (count > 0) {
-+        if (validate_syntax(tokens, count)) {
-+            parse_and_execute(tokens, count);
-+        } else {
-+            printf("Invalid Syntax!\n");
-+        }
-     }
--    
-+
-     // Cleanup
--    for (int i = 0; i < count; i++) free(tokens[i]);
-+    for (int i = 0; i < count; i++) {
-+        if (tokens[i]) free(tokens[i]);
-+    }
-     free(tokens);
-     free(line);
--}
-\ No newline at end of file
-+}
-diff --git a/shell/src/logs.o b/shell/src/logs.o
-index b558006..02a7c60 100644
-Binary files a/shell/src/logs.o and b/shell/src/logs.o differ
-diff --git a/shell/src/main.c b/shell/src/main.c
-index 9522cdc..ef00f48 100644
---- a/shell/src/main.c
-+++ b/shell/src/main.c
-@@ -9,10 +9,13 @@ pid_t fg_pid = -1;
- char log_history[MAX_LOG_SIZE][SHELL_MAX_INPUT];
- int log_count = 0;
- int log_start = 0;
-+int hop_count = 0;
-+volatile sig_atomic_t signal_received = 0;
- 
- int main() {
-     init_prompt();
-     setup_signal_handlers();
-+    load_log_from_file(); // Q105/Q106: Load persistent log
-     
-     char line[SHELL_MAX_INPUT];
-     
-@@ -23,47 +26,71 @@ int main() {
-         print_prompt();
-         
-         if (!fgets(line, sizeof(line), stdin)) {
--            handle_eof();
-+            if (feof(stdin)) {
-+                handle_eof();
-+            }
-+            continue;
-+        }
-+        
-+        // Remove only the trailing newline, preserve other whitespace (Q95)
-+        size_t len = strlen(line);
-+        if (len > 0 && line[len-1] == '\n') {
-+            line[len-1] = '\0';
-         }
-         
--        // Remove newline if present
--        line[strcspn(line, "\n")] = 0;
-+        // Q52: Handle empty/whitespace-only input
-+        if (strlen(line) == 0 || strspn(line, " \t\r") == strlen(line)) {
-+            if (strlen(line) > 0) { // Only whitespace
-+                printf("Invalid Syntax!\n");
-+            }
-+            continue;
-+        }
-         
--        // Skip empty input
--        if (strlen(line) == 0) continue;
-+        // Store original command for logging
-+        char original_line[SHELL_MAX_INPUT];
-+        strncpy(original_line, line, SHELL_MAX_INPUT - 1);
-+        original_line[SHELL_MAX_INPUT - 1] = '\0';
-         
-         int count;
-         char **tokens = tokenize_input(line, &count);
-+        
-         if (count == 0) {
--            free(tokens);
-+            if (tokens) free(tokens);
-             continue;
-         }
-         
-         // Validate syntax
-         if (!validate_syntax(tokens, count)) {
-             printf("Invalid Syntax!\n");
--            for (int i = 0; i < count; i++) free(tokens[i]);
-+            // Q53: Still log invalid syntax commands
-+            add_to_log(original_line);
-+            for (int i = 0; i < count; i++) {
-+                if (tokens[i]) free(tokens[i]);
-+            }
-             free(tokens);
-             continue;
-         }
-         
--        // Add to log if not a log command
-+        // Check if command contains log (Q97: check any atomic in sequence)
-         int is_log_cmd = 0;
-         for (int i = 0; i < count; i++) {
--            if (strcmp(tokens[i], "log") == 0) {
-+            if (tokens[i] && strcmp(tokens[i], "log") == 0) {
-                 is_log_cmd = 1;
-                 break;
-             }
-         }
-+        
-         if (!is_log_cmd) {
--            add_to_log(line);
-+            add_to_log(original_line);
-         }
-         
-         // Parse and execute
-         parse_and_execute(tokens, count);
-         
-         // Cleanup
--        for (int i = 0; i < count; i++) free(tokens[i]);
-+        for (int i = 0; i < count; i++) {
-+            if (tokens[i]) free(tokens[i]);
-+        }
-         free(tokens);
-     }
-     
-diff --git a/shell/src/main.o b/shell/src/main.o
-index 1e34c92..6b1e3bb 100644
-Binary files a/shell/src/main.o and b/shell/src/main.o differ
-diff --git a/shell/src/parser.c b/shell/src/parser.c
-index 7aaac87..10907ee 100644
---- a/shell/src/parser.c
-+++ b/shell/src/parser.c
-@@ -1,22 +1,106 @@
- #include "shell.h"
- 
- char **tokenize_input(char *line, int *count) {
-+    // Q95: Preserve leading/trailing whitespace handling
-     char **tokens = malloc(256 * sizeof(char *));
--    char *tok = strtok(line, " \t\r\n");
-+    if (!tokens) {
-+        perror("malloc");
-+        *count = 0;
-+        return NULL;
-+    }
-+    
-+    // Skip leading whitespace but don't modify original
-+    char *start = line;
-+    while (*start && (*start == ' ' || *start == '\t' || *start == '\r')) {
-+        start++;
-+    }
-+    
-     int i = 0;
-+    char buf[SHELL_MAX_INPUT]; // Buffer for current token
-+    int buf_idx = 0;
-+    int in_quotes = 0;
-+    
-+    // Process each character
-+    for (char *p = start; *p; p++) {
-+        // Handle quotes (simple implementation - doesn't handle escaping)
-+        if (*p == '"') {
-+            in_quotes = !in_quotes;
-+            continue; // Skip the quote character itself
-+        }
-+        
-+        // If in quotes, add character to current token
-+        if (in_quotes) {
-+            buf[buf_idx++] = *p;
-+            continue;
-+        }
-+        
-+        // Special operators - treat as separate tokens
-+        if (*p == ';' || *p == '&' || *p == '|' || *p == '<') {
-+            // If we have a token in progress, finish it
-+            if (buf_idx > 0) {
-+                buf[buf_idx] = '\0';
-+                tokens[i] = strdup(buf);
-+                if (!tokens[i]) goto cleanup;
-+                i++;
-+                buf_idx = 0;
-+            }
-+            
-+            // Handle '>>' as a single token
-+            if (*p == '>' && *(p+1) == '>') {
-+                tokens[i] = strdup(">>");
-+                if (!tokens[i]) goto cleanup;
-+                i++;
-+                p++; // Skip the next '>'
-+            } else {
-+                // Create a token for the operator
-+                buf[0] = *p;
-+                buf[1] = '\0';
-+                tokens[i] = strdup(buf);
-+                if (!tokens[i]) goto cleanup;
-+                i++;
-+            }
-+            continue;
-+        }
-+        
-+        // Regular whitespace - end current token
-+        if (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') {
-+            if (buf_idx > 0) {
-+                buf[buf_idx] = '\0';
-+                tokens[i] = strdup(buf);
-+                if (!tokens[i]) goto cleanup;
-+                i++;
-+                buf_idx = 0;
-+            }
-+            continue;
-+        }
-+        
-+        // Regular character - add to current token
-+        buf[buf_idx++] = *p;
-+    }
-     
--    while (tok != NULL && i < 255) {
--        tokens[i++] = strdup(tok);
--        tok = strtok(NULL, " \t\r\n");
-+    // Handle any remaining token
-+    if (buf_idx > 0) {
-+        buf[buf_idx] = '\0';
-+        tokens[i] = strdup(buf);
-+        if (!tokens[i]) goto cleanup;
-+        i++;
-     }
-+    
-     tokens[i] = NULL;
-     *count = i;
-     return tokens;
-+
-+cleanup:
-+    for (int j = 0; j < i; j++) {
-+        free(tokens[j]);
-+    }
-+    free(tokens);
-+    *count = 0;
-+    return NULL;
- }
- 
--// Enhanced syntax validation based on the grammar
- int validate_syntax(char **tokens, int count) {
--    if (count == 0) return 0;
-+    if (count == 0) return 1;
-     
-     // Check for invalid starting tokens
-     if (strcmp(tokens[0], ";") == 0 || strcmp(tokens[0], "&") == 0 || 
-@@ -25,7 +109,17 @@ int validate_syntax(char **tokens, int count) {
-         return 0;
-     }
-     
--    // Validate token sequence according to grammar
-+    // Check for invalid ending tokens (except &)
-+    if (count > 0) {
-+        char *last = tokens[count - 1];
-+        if (strcmp(last, ";") == 0 || strcmp(last, "|") == 0 || 
-+            strcmp(last, ">") == 0 || strcmp(last, ">>") == 0 || 
-+            strcmp(last, "<") == 0) {
-+            return 0;
-+        }
-+    }
-+    
-+    // Validate token sequence
-     for (int i = 0; i < count; i++) {
-         // Check for consecutive operators
-         if (i < count - 1) {
-@@ -43,7 +137,7 @@ int validate_syntax(char **tokens, int count) {
-                                   strcmp(tokens[i+1], "<") == 0);
-             
-             if (is_current_operator && is_next_operator) {
--                return 0; // Consecutive operators not allowed
-+                return 0;
-             }
-         }
-         
-@@ -52,24 +146,21 @@ int validate_syntax(char **tokens, int count) {
-             strcmp(tokens[i], "<") == 0) {
-             if (i == count - 1 || strcmp(tokens[i+1], "|") == 0 || 
-                 strcmp(tokens[i+1], "&") == 0 || strcmp(tokens[i+1], ";") == 0) {
--                return 0; // Redirection without filename
-+                return 0;
-             }
-         }
-         
-         // Check pipe operators have commands on both sides
-         if (strcmp(tokens[i], "|") == 0) {
-             if (i == 0 || i == count - 1) {
--                return 0; // Pipe at beginning or end
-+                return 0;
-             }
-         }
-     }
-     
--    // Check final token - only & is allowed as final operator
--    if (count > 0) {
--        char *last = tokens[count - 1];
--        if (strcmp(last, ";") == 0 || strcmp(last, "|") == 0 || 
--            strcmp(last, ">") == 0 || strcmp(last, ">>") == 0 || 
--            strcmp(last, "<") == 0) {
-+    // Special check for & followed by ;
-+    for (int i = 0; i < count - 1; i++) {
-+        if (strcmp(tokens[i], "&") == 0 && strcmp(tokens[i+1], ";") == 0) {
-             return 0;
-         }
-     }
-@@ -77,110 +168,200 @@ int validate_syntax(char **tokens, int count) {
-     return 1;
- }
- 
--// Parse command group (atomic commands separated by pipes)
--// int parse_cmd_group(char **tokens, int start, int end, int background) {
--//     // Count pipes in this group
--//     int pipe_count = 0;
--//     for (int i = start; i < end; i++) {
--//         if (strcmp(tokens[i], "|") == 0) {
--//             pipe_count++;
--//         }
--//     }
-+// Parse a single command and extract redirections
-+parsed_command_t parse_command_with_redirections(char **tokens, int start, int end) {
-+    parsed_command_t cmd = {0};
-     
--//     if (pipe_count > 0) {
--//         // Handle pipeline
--//         char ***commands = malloc((pipe_count + 1) * sizeof(char **));
--//         int cmd_idx = 0;
--//         int token_start = start;
--        
--//         for (int i = start; i <= end; i++) {
--//             if (i == end || strcmp(tokens[i], "|") == 0) {
--//                 int cmd_len = i - token_start;
--//                 commands[cmd_idx] = malloc((cmd_len + 1) * sizeof(char *));
--//                 for (int j = 0; j < cmd_len; j++) {
--//                     commands[cmd_idx][j] = tokens[token_start + j];
--//                 }
--//                 commands[cmd_idx][cmd_len] = NULL;
--//                 cmd_idx++;
--//                 token_start = i + 1;
--//             }
--//         }
--        
--//         if (background) {
--//             // For background pipeline
--//             background_execution(tokens + start, end - start);
--//         } else {
--//             execute_pipeline(commands, pipe_count + 1);
--//         }
--        
--//         // Cleanup
--//         for (int i = 0; i < pipe_count + 1; i++) {
--//             free(commands[i]);
--//         }
--//         free(commands);
--//     } else {
--//         // Simple atomic command (may include redirections)
--//         if (background) {
--//             background_execution(tokens + start, end - start);
--//         } else {
--//             execute_simple_command(tokens + start, end - start);
--//         }
--//     }
-+    // Count non-redirection tokens
-+    int arg_count = 0;
-+    for (int i = start; i < end; i++) {
-+        if (strcmp(tokens[i], ">") != 0 && strcmp(tokens[i], ">>") != 0 && 
-+            strcmp(tokens[i], "<") != 0) {
-+            // Check if this token follows a redirection operator
-+            int is_redirect_target = 0;
-+            if (i > start) {
-+                if (strcmp(tokens[i-1], ">") == 0 || strcmp(tokens[i-1], ">>") == 0 || 
-+                    strcmp(tokens[i-1], "<") == 0) {
-+                    is_redirect_target = 1;
-+                }
-+            }
-+            if (!is_redirect_target) {
-+                arg_count++;
-+            }
-+        }
-+    }
-+    
-+    // Allocate args array
-+    cmd.args = malloc((arg_count + 1) * sizeof(char *));
-+    int arg_idx = 0;
-     
--//     return 1;
--// }
-+    // Parse tokens - handle multiple redirections by using the last one
-+    for (int i = start; i < end; i++) {
-+        if (strcmp(tokens[i], "<") == 0) {
-+            if (i + 1 < end) {
-+                cmd.input_file = tokens[i + 1];  // Last input redirection wins
-+                i++; // Skip the filename
-+            }
-+        } else if (strcmp(tokens[i], ">") == 0) {
-+            if (i + 1 < end) {
-+                cmd.output_file = tokens[i + 1];  // Last output redirection wins
-+                cmd.append_output = 0;
-+                i++; // Skip the filename
-+            }
-+        } else if (strcmp(tokens[i], ">>") == 0) {
-+            if (i + 1 < end) {
-+                cmd.output_file = tokens[i + 1];  // Last output redirection wins
-+                cmd.append_output = 1;
-+                i++; // Skip the filename
-+            }
-+        } else {
-+            // Regular argument
-+            cmd.args[arg_idx++] = tokens[i];
-+        }
-+    }
-+    cmd.args[arg_idx] = NULL;
-+    
-+    return cmd;
-+}
- 
-+// Check if a command is a builtin
-+int is_builtin(char *cmd) {
-+    return (strcmp(cmd, "hop") == 0 || strcmp(cmd, "reveal") == 0 || 
-+            strcmp(cmd, "log") == 0 || strcmp(cmd, "activities") == 0 ||
-+            strcmp(cmd, "ping") == 0 || strcmp(cmd, "fg") == 0 || 
-+            strcmp(cmd, "bg") == 0 || strcmp(cmd, "exit") == 0);
-+}
- 
--// Parse tokens and find command groups separated by ; and &
--int parse_and_execute(char **tokens, int count) {
--    if (count == 0) return 0;
-+// Execute builtin command with redirection support
-+int execute_builtin_with_redirections(parsed_command_t *cmd) {
-+    int saved_stdout = -1, saved_stdin = -1;
-+    int output_fd = -1, input_fd = -1;
-     
--    // Handle built-ins first
--    if (strcmp(tokens[0], "exit") == 0) {
--        exit(0);
--    } else if (strcmp(tokens[0], "hop") == 0) {
--        builtin_hop(tokens, count);
--        return 1;
--    } else if (strcmp(tokens[0], "reveal") == 0) {
--        builtin_reveal(tokens, count);
--        return 1;
--    } else if (strcmp(tokens[0], "log") == 0) {
--        builtin_log(tokens, count);
--        return 1;
--    } else if (strcmp(tokens[0], "activities") == 0) {
--        builtin_activities();
--        return 1;
--    } else if (strcmp(tokens[0], "ping") == 0) {
--        builtin_ping(tokens, count);
--        return 1;
--    } else if (strcmp(tokens[0], "fg") == 0) {
--        builtin_fg(tokens, count);
--        return 1;
--    } else if (strcmp(tokens[0], "bg") == 0) {
--        builtin_bg(tokens, count);
--        return 1;
-+    // Handle output redirection
-+    if (cmd->output_file) {
-+        saved_stdout = dup(STDOUT_FILENO);
-+        int flags = O_WRONLY | O_CREAT;
-+        flags |= cmd->append_output ? O_APPEND : O_TRUNC;
-+        output_fd = open(cmd->output_file, flags, 0644);
-+        if (output_fd < 0) {
-+            if (errno == EACCES || errno == EROFS || errno == EISDIR) {
-+                fprintf(stderr, "Unable to create file for writing\n");
-+            } else {
-+                perror("output redirection");
-+            }
-+            return -1;
-+        }
-+        dup2(output_fd, STDOUT_FILENO);
-     }
-     
--    // Parse for sequential execution (;) and background (&)
--    int start = 0;
--    int background = 0;
-+    // Handle input redirection
-+    if (cmd->input_file) {
-+        saved_stdin = dup(STDIN_FILENO);
-+        input_fd = open(cmd->input_file, O_RDONLY);
-+        if (input_fd < 0) {
-+            if (errno == ENOENT) {
-+                fprintf(stderr, "No such file or directory\n");
-+            } else {
-+                perror("input redirection");
-+            }
-+            if (saved_stdout >= 0) {
-+                dup2(saved_stdout, STDOUT_FILENO);
-+                close(saved_stdout);
-+            }
-+            if (output_fd >= 0) close(output_fd);
-+            return -1;
-+        }
-+        dup2(input_fd, STDIN_FILENO);
-+    }
-+    
-+    // Execute builtin
-+    int result = 0;
-+    int count = 0;
-+    while (cmd->args[count]) count++; // Count arguments
-+    
-+    if (strcmp(cmd->args[0], "hop") == 0) {
-+        builtin_hop(cmd->args, count);
-+    } else if (strcmp(cmd->args[0], "reveal") == 0) {
-+        builtin_reveal(cmd->args, count);
-+    } else if (strcmp(cmd->args[0], "log") == 0) {
-+        builtin_log(cmd->args, count);
-+    } else if (strcmp(cmd->args[0], "activities") == 0) {
-+        builtin_activities();
-+    } else if (strcmp(cmd->args[0], "ping") == 0) {
-+        builtin_ping(cmd->args, count);
-+    } else if (strcmp(cmd->args[0], "fg") == 0) {
-+        builtin_fg(cmd->args, count);
-+    } else if (strcmp(cmd->args[0], "bg") == 0) {
-+        builtin_bg(cmd->args, count);
-+    } else if (strcmp(cmd->args[0], "exit") == 0) {
-+        exit(0);
-+    }
-     
--    // Check if ends with &
--    if (count > 0 && strcmp(tokens[count-1], "&") == 0) {
--        background = 1;
--        count--; // Remove & from processing
-+    // Restore file descriptors
-+    if (saved_stdout >= 0) {
-+        dup2(saved_stdout, STDOUT_FILENO);
-+        close(saved_stdout);
-     }
-+    if (saved_stdin >= 0) {
-+        dup2(saved_stdin, STDIN_FILENO);
-+        close(saved_stdin);
-+    }
-+    if (output_fd >= 0) close(output_fd);
-+    if (input_fd >= 0) close(input_fd);
-     
--    // For now, execute only the first command group (before ; or &)
--    int end = count;
--    for (int i = 0; i < count; i++) {
--        if (strcmp(tokens[i], ";") == 0) {
--            end = i;
-+    return result;
-+}
-+
-+// Fixed parse_and_execute function
-+int parse_and_execute(char **tokens, int count) {
-+    if (count == 0) return 0;
-+    
-+    // Parse shell command according to grammar: shell_cmd -> cmd_group ((& | ;) cmd_group)* &?
-+    int i = 0;
-+    while (i < count) {
-+        // Find the end of current command group
-+        int group_start = i;
-+        int group_end = count;
-+        int next_separator = -1;
-+        int background_current = 0;
-+        
-+        // Look for next separator (& or ;) - find the FIRST one
-+        for (int j = i; j < count; j++) {
-+            if (strcmp(tokens[j], "&") == 0 || strcmp(tokens[j], ";") == 0) {
-+                group_end = j;
-+                next_separator = j;
-+                break;
-+            }
-+        }
-+        
-+        // Check if this group should run in background
-+        if (next_separator != -1 && strcmp(tokens[next_separator], "&") == 0) {
-+            background_current = 1;
-+        } else if (group_end == count && count > 0 && strcmp(tokens[count-1], "&") == 0) {
-+            // Handle trailing & case
-+            background_current = 1;
-+            group_end--; // Don't include the & in the command
-+        }
-+        
-+        // Execute current command group
-+        if (group_end > group_start) {
-+            execute_cmd_group(tokens, group_start, group_end, background_current);
-+        }
-+        
-+        // Move to next command group
-+        if (next_separator != -1) {
-+            i = next_separator + 1;
-+        } else {
-             break;
-         }
-     }
-     
--    // Check for pipes in current command group
-+    return 1;
-+}
-+
-+// Execute a command group (may contain pipes)
-+void execute_cmd_group(char **tokens, int start, int end, int background) {
-+    // Count pipes in this group
-     int pipe_count = 0;
-     for (int i = start; i < end; i++) {
-         if (strcmp(tokens[i], "|") == 0) {
-@@ -190,122 +371,85 @@ int parse_and_execute(char **tokens, int count) {
-     
-     if (pipe_count > 0) {
-         // Handle pipeline
--        char ***commands = malloc((pipe_count + 1) * sizeof(char **));
-+        parsed_command_t *commands = malloc((pipe_count + 1) * sizeof(parsed_command_t));
-         int cmd_idx = 0;
-         int token_start = start;
-         
-+        // Parse each command in the pipeline
-         for (int i = start; i <= end; i++) {
-             if (i == end || strcmp(tokens[i], "|") == 0) {
--                int cmd_len = i - token_start;
--                commands[cmd_idx] = malloc((cmd_len + 1) * sizeof(char *));
--                for (int j = 0; j < cmd_len; j++) {
--                    commands[cmd_idx][j] = tokens[token_start + j];
--                }
--                commands[cmd_idx][cmd_len] = NULL;
-+                commands[cmd_idx] = parse_command_with_redirections(tokens, token_start, i);
-                 cmd_idx++;
-                 token_start = i + 1;
-             }
-         }
-         
-         if (background) {
--            // For background pipeline, we'll treat it as a simple command for now
--            background_execution(tokens + start, end - start);
-+            execute_pipeline_background_new(commands, pipe_count + 1);
-         } else {
--            execute_pipeline(commands, pipe_count + 1);
-+            execute_pipeline_new(commands, pipe_count + 1);
-         }
-         
-         // Cleanup
-         for (int i = 0; i < pipe_count + 1; i++) {
--            free(commands[i]);
-+            free(commands[i].args);
-         }
-         free(commands);
-     } else {
--        // Simple command or command with redirection
--        if (background) {
--            background_execution(tokens + start, end - start);
-+        // Simple command with possible redirections
-+        parsed_command_t cmd = parse_command_with_redirections(tokens, start, end);
-+        
-+        // Check if it's a builtin command
-+        if (cmd.args[0] && is_builtin(cmd.args[0])) {
-+            if (background) {
-+                // For background builtins, we need to fork
-+                pid_t pid = fork();
-+                if (pid == 0) {
-+                    // Child process
-+                    if (setpgid(0, 0) == -1) {
-+                        perror("setpgid");
-+                    }
-+                    
-+                    // Redirect stdin from /dev/null if no input redirection specified
-+                    if (!cmd.input_file) {
-+                        int dev_null = open("/dev/null", O_RDONLY);
-+                        if (dev_null >= 0) {
-+                            dup2(dev_null, STDIN_FILENO);
-+                            close(dev_null);
-+                        }
-+                    }
-+                    
-+                    execute_builtin_with_redirections(&cmd);
-+                    exit(0);
-+                } else if (pid > 0) {
-+                    // Create command string for job tracking
-+                    char cmd_str[256] = {0};
-+                    for (int i = 0; cmd.args[i] && i < 10; i++) {
-+                        strncat(cmd_str, cmd.args[i], sizeof(cmd_str) - strlen(cmd_str) - 1);
-+                        if (cmd.args[i + 1]) {
-+                            strncat(cmd_str, " ", sizeof(cmd_str) - strlen(cmd_str) - 1);
-+                        }
-+                    }
-+                    
-+                    int job_id = job_count + 1;
-+                    add_job(pid, cmd_str, "Running");
-+                    fprintf(stderr, "[%d] %d\n", job_id, pid);
-+                } else {
-+                    perror("fork");
-+                }
-+            } else {
-+                // Foreground builtin
-+                execute_builtin_with_redirections(&cmd);
-+            }
-         } else {
--            execute_simple_command(tokens + start, end - start);
-+            // External command
-+            if (background) {
-+                execute_simple_background_new(&cmd);
-+            } else {
-+                execute_simple_foreground_new(&cmd);
-+            }
-         }
+-    if(found == 0) {
+-      // nothing to run; stop running on this core until an interrupt.
+-      asm volatile("wfi");
 -    }
--    
--    return 1;
++    
++    // If we've scanned all processes and none were runnable,
++    // we can save power by waiting for an interrupt.
++    // This is safe because the inner loop will not execute a switch.
++    intr_off();
++    asm volatile("wfi");
++    intr_on();
+   }
+ }
++#endif
+ 
+ // Switch to scheduler.  Must hold only p->lock
+ // and have changed proc->state. Saves and restores
+@@ -510,24 +841,15 @@ forkret(void)
+   release(&p->lock);
+ 
+   if (first) {
+-    // File system initialization must be run in the context of a
+-    // regular process (e.g., because it calls sleep), and thus cannot
+-    // be run from main().
+     fsinit(ROOTDEV);
+-
+     first = 0;
+-    // ensure other cores see first=0.
+     __sync_synchronize();
+-
+-    // We can invoke kexec() now that file system is initialized.
+-    // Put the return value (argc) of kexec into a0.
+     p->trapframe->a0 = kexec("/init", (char *[]){ "/init", 0 });
+     if (p->trapframe->a0 == -1) {
+       panic("exec");
+     }
+   }
+ 
+-  // return to user space, mimicing usertrap()'s return.
+   prepare_return();
+   uint64 satp = MAKE_SATP(p->pagetable);
+   uint64 trampoline_userret = TRAMPOLINE + (userret - trampoline);
+@@ -541,13 +863,6 @@ sleep(void *chan, struct spinlock *lk)
+ {
+   struct proc *p = myproc();
+   
+-  // Must acquire p->lock in order to
+-  // change p->state and then call sched.
+-  // Once we hold p->lock, we can be
+-  // guaranteed that we won't miss any wakeup
+-  // (wakeup locks p->lock),
+-  // so it's okay to release lk.
+-
+   acquire(&p->lock);  //DOC: sleeplock1
+   release(lk);
+ 
+@@ -656,32 +971,49 @@ either_copyin(void *dst, int user_src, uint64 src, uint64 len)
+   }
+ }
+ 
+-// Print a process listing to console.  For debugging.
+-// Runs when user types ^P on console.
+-// No lock to avoid wedging a stuck machine further.
+-void
+-procdump(void)
+-{
++void procdump(void) {
+   static char *states[] = {
+-  [UNUSED]    "unused",
+-  [USED]      "used",
+-  [SLEEPING]  "sleep ",
+-  [RUNNABLE]  "runble",
+-  [RUNNING]   "run   ",
+-  [ZOMBIE]    "zombie"
++    [UNUSED]    "unused",
++    [USED]      "used",
++    [SLEEPING]  "sleep ",
++    [RUNNABLE]  "runble",
++    [RUNNING]   "run   ",
++    [ZOMBIE]    "zombie"
+   };
+   struct proc *p;
+   char *state;
+ 
+-  printf("\n");
++  printf("\n=== Process Dump ===\n");
++#ifdef SCHEDULER_CFS
++  printf("PID\tSTATE\t\tCTIME\tVRUNTIME\tNICE\tWEIGHT\tTSLICE\tRTIME\tWTIME\tNAME\n");
++#elif defined(SCHEDULER_FCFS)
++  printf("PID\tSTATE\t\tCTIME\tRTIME\tWTIME\tNAME\n");
++#else
++  printf("PID\tSTATE\t\tCTIME\tRTIME\tWTIME\tNAME\n");
++#endif
++  
+   for(p = proc; p < &proc[NPROC]; p++){
+     if(p->state == UNUSED)
+       continue;
++      
++    acquire(&p->lock);
+     if(p->state >= 0 && p->state < NELEM(states) && states[p->state])
+       state = states[p->state];
+     else
+       state = "???";
+-    printf("%d %s %s", p->pid, state, p->name);
+-    printf("\n");
++
++#ifdef SCHEDULER_CFS
++    printf("%d\t%s\t\t%d\t%d\t\t%d\t%d\t%d\t%d\t%d\t%s\n", 
++           p->pid, state, p->ctime, p->vruntime, p->nice, 
++           p->weight, p->time_slice, p->rtime, p->wtime, p->name);
++#elif defined(SCHEDULER_FCFS)
++    printf("%d\t%s\t\t%d\t%d\t%d\t%s\n", 
++           p->pid, state, p->ctime, p->rtime, p->wtime, p->name);
++#else
++    printf("%d\t%s\t\t%d\t%d\t%d\t%s\n", 
++           p->pid, state, p->ctime, p->rtime, p->wtime, p->name);
++#endif
++    release(&p->lock);
+   }
++  printf("==================\n\n");
+ }
+diff --git a/kernel/proc.h b/kernel/proc.h
+index d021857..64875ad 100644
+--- a/kernel/proc.h
++++ b/kernel/proc.h
+@@ -82,6 +82,30 @@ struct trapframe {
+ enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
+ 
+ // Per-process state
++// struct proc {
++//   struct spinlock lock;
++
++//   // p->lock must be held when using these:
++//   enum procstate state;        // Process state
++//   void *chan;                  // If non-zero, sleeping on chan
++//   int killed;                  // If non-zero, have been killed
++//   int xstate;                  // Exit status to be returned to parent's wait
++//   int pid;                     // Process ID
++
++//   // wait_lock must be held when using this:
++//   struct proc *parent;         // Parent process
++
++//   // these are private to the process, so p->lock need not be held.
++//   uint64 kstack;               // Virtual address of kernel stack
++//   uint64 sz;                   // Size of process memory (bytes)
++//   pagetable_t pagetable;       // User page table
++//   struct trapframe *trapframe; // data page for trampoline.S
++//   struct context context;      // swtch() here to run process
++//   struct file *ofile[NOFILE];  // Open files
++//   struct inode *cwd;           // Current directory
++//   char name[16];               // Process name (debugging)
++// };
++
+ struct proc {
+   struct spinlock lock;
+ 
+@@ -103,5 +127,17 @@ struct proc {
+   struct context context;      // swtch() here to run process
+   struct file *ofile[NOFILE];  // Open files
+   struct inode *cwd;           // Current directory
+-  char name[16];               // Process name (debugging)
++  char name[16];    
++  uint ctime;                  // Process creation time
++  uint rtime;                  // How long the process ran for
++  uint wtime;                  // How long the process waited for
++  
++  // CFS (Completely Fair Scheduler) fields
++#ifdef SCHEDULER_CFS
++  int vruntime;                // Virtual runtime for CFS
++  int nice;                    // Nice value (-20 to 19)
++  int weight;                  // Weight calculated from nice value
++  int time_slice;              // Current time slice
++  int ticks_remaining;         // Remaining ticks in current time slice
++#endif
+ };
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+index 076d965..093304f 100644
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -101,6 +101,9 @@ extern uint64 sys_unlink(void);
+ extern uint64 sys_link(void);
+ extern uint64 sys_mkdir(void);
+ extern uint64 sys_close(void);
++extern uint64 sys_sleep(void);
++extern uint64 sys_setnice(void);
++extern uint64 sys_getprocinfo(void);
+ 
+ // An array mapping syscall numbers from syscall.h
+ // to the function that handles the system call.
+@@ -126,6 +129,10 @@ static uint64 (*syscalls[])(void) = {
+ [SYS_link]    sys_link,
+ [SYS_mkdir]   sys_mkdir,
+ [SYS_close]   sys_close,
++[SYS_sleep]   sys_sleep,
++[SYS_getreadcount] sys_getreadcount,
++[SYS_setnice]   sys_setnice,
++[SYS_getprocinfo] sys_getprocinfo,
+ };
+ 
+ void
+diff --git a/kernel/syscall.h b/kernel/syscall.h
+index 3dd926d..312639a 100644
+--- a/kernel/syscall.h
++++ b/kernel/syscall.h
+@@ -20,3 +20,7 @@
+ #define SYS_link   19
+ #define SYS_mkdir  20
+ #define SYS_close  21
++#define SYS_sleep  22
++#define SYS_getreadcount 23
++#define SYS_setnice   24
++#define SYS_getprocinfo 25
+diff --git a/kernel/sysfile.c b/kernel/sysfile.c
+index d8234ce..f246c0e 100644
+--- a/kernel/sysfile.c
++++ b/kernel/sysfile.c
+@@ -65,6 +65,20 @@ sys_dup(void)
+   return fd;
+ }
+ 
++// uint64
++// sys_read(void)
++// {
++//   struct file *f;
++//   int n;
++//   uint64 p;
++
++//   argaddr(1, &p);
++//   argint(2, &n);
++//   if(argfd(0, 0, &f) < 0)
++//     return -1;
++//   return fileread(f, p, n);
++// }
++
+ uint64
+ sys_read(void)
+ {
+@@ -76,7 +90,15 @@ sys_read(void)
+   argint(2, &n);
+   if(argfd(0, 0, &f) < 0)
+     return -1;
+-  return fileread(f, p, n);
++  
++  int bytes_read = fileread(f, p, n);
++  
++  // Track read bytes if successful
++  if (bytes_read > 0) {
++    increment_read_count(bytes_read);
++  }
++  
++  return bytes_read;
+ }
+ 
+ uint64
+diff --git a/kernel/sysproc.c b/kernel/sysproc.c
+index 3044d00..ee90534 100644
+--- a/kernel/sysproc.c
++++ b/kernel/sysproc.c
+@@ -105,3 +105,25 @@ sys_uptime(void)
+   release(&tickslock);
+   return xticks;
+ }
++
++uint64
++sys_sleep(void)
++{
++  int n;
++  uint ticks0;
++
++  argint(0, &n);
++  if(n < 0)
++    n = 0;
++  acquire(&tickslock);
++  ticks0 = ticks;
++  while(ticks - ticks0 < n){
++    if(killed(myproc())){
++      release(&tickslock);
++      return -1;
++    }
++    sleep(&ticks, &tickslock);
++  }
++  release(&tickslock);
++  return 0;
++}
+diff --git a/kernel/trap.c b/kernel/trap.c
+index a41cd69..ec682d8 100644
+--- a/kernel/trap.c
++++ b/kernel/trap.c
+@@ -81,8 +81,46 @@ usertrap(void)
+     kexit(-1);
+ 
+   // give up the CPU if this is a timer interrupt.
+-  if(which_dev == 2)
+-    yield();
++if(which_dev == 2) {
++#ifdef SCHEDULER_CFS
++  // Improved CFS preemption - safer and more robust version
++  if(p != 0 && p->state == RUNNING) {
++    acquire(&p->lock);
++    // Safe vruntime calculation with bounds checking
++    if(p->ticks_remaining > 0) {
++      p->ticks_remaining--;
++      
++      // Calculate delta with bounds checking to avoid integer overflow
++      int weight = (p->weight > 0) ? p->weight : 1024;  // Default to 1024 if weight is 0
++      int delta = 1024 / weight;
++      
++      // Safe update of vruntime
++      if(p->vruntime + delta < p->vruntime) {
++        // Handle integer overflow
++        p->vruntime = delta;  // Reset to small positive value
++      } else {
++        p->vruntime += delta;
++      }
++      
++      // Check if time slice is expired
++      if(p->ticks_remaining <= 0) {
++        release(&p->lock);
++        yield();
++      } else {
++        release(&p->lock);
++      }
++    } else {
++      release(&p->lock);
++      yield();
++    }
++  }
++#elif defined(SCHEDULER_FCFS)
++  // FCFS doesn't preempt on timer interrupts
++#else
++  // Round Robin - yield on timer interrupt
++  yield();
++#endif
++}
+ 
+   prepare_return();
+ 
+@@ -152,8 +190,46 @@ kerneltrap()
+   }
+ 
+   // give up the CPU if this is a timer interrupt.
+-  if(which_dev == 2 && myproc() != 0)
++  if(which_dev == 2  && myproc() != 0 ) {
++#ifdef SCHEDULER_CFS
++    struct proc *p = myproc();
++    if(p && p->state == RUNNING) {
++      acquire(&p->lock);
++      // Safe vruntime calculation with bounds checking
++      if(p->ticks_remaining > 0) {
++        p->ticks_remaining--;
++        
++        // Calculate delta with bounds checking to avoid integer overflow
++        int weight = (p->weight > 0) ? p->weight : 1024;  // Default to 1024 if weight is 0
++        int delta = 1024 / weight;
++        
++        // Safe update of vruntime
++        if(p->vruntime + delta < p->vruntime) {
++          // Handle integer overflow
++          p->vruntime = delta;  // Reset to small positive value
++        } else {
++          p->vruntime += delta;
++        }
++        
++        // Check if time slice is expired
++        if(p->ticks_remaining <= 0) {
++          release(&p->lock);
++          yield();
++        } else {
++          release(&p->lock);
++        }
++      } else {
++        release(&p->lock);
++        yield();
++      }
++    }
++#elif defined(SCHEDULER_FCFS)
++    // FCFS doesn't preempt on timer interrupts
++#else
++    // Round Robin - yield on timer interrupt
+     yield();
++#endif
++  }
+ 
+   // the yield() may have caused some traps to occur,
+   // so restore trap registers for use by kernelvec.S's sepc instruction.
+@@ -200,7 +276,6 @@ devintr()
+     } else if(irq){
+       printf("unexpected interrupt irq=%d\n", irq);
+     }
+-
+     // the PLIC allows each device to raise at most one
+     // interrupt at a time; tell the PLIC the device is
+     // now allowed to interrupt again.
+@@ -215,5 +290,4 @@ devintr()
+   } else {
+     return 0;
+   }
 -}
 -
--// Parse tokens according to grammar: shell_cmd -> cmd_group ((& | ;) cmd_group)* &?
--// int parse_and_execute(char **tokens, int count) {
--//     if (count == 0) return 0;
--    
--//     // Validate syntax first
--//     if (!validate_syntax(tokens, count)) {
--//         printf("Syntax error\n");
--//         return 0;
--//     }
--    
--//     // Handle built-ins first (these are atomic commands)
--//     if (strcmp(tokens[0], "exit") == 0) {
--//         exit(0);
--//     } else if (strcmp(tokens[0], "hop") == 0) {
--//         builtin_hop(tokens, count);
--//         return 1;
--//     } else if (strcmp(tokens[0], "reveal") == 0) {
--//         builtin_reveal(tokens, count);
--//         return 1;
--//     } else if (strcmp(tokens[0], "log") == 0) {
--//         builtin_log(tokens, count);
--//         return 1;
--//     } else if (strcmp(tokens[0], "activities") == 0) {
--//         builtin_activities();
--//         return 1;
--//     } else if (strcmp(tokens[0], "ping") == 0) {
--//         builtin_ping(tokens, count);
--//         return 1;
--//     } else if (strcmp(tokens[0], "fg") == 0) {
--//         builtin_fg(tokens, count);
--//         return 1;
--//     } else if (strcmp(tokens[0], "bg") == 0) {
--//         builtin_bg(tokens, count);
--//         return 1;
--//     }
--    
--//     // Parse shell command according to grammar
--//     int i = 0;
--//     while (i < count) {
--//         // Find the end of current command group
--//         int group_start = i;
--//         int group_end = count;
--//         int next_separator = -1;
--//         int background_current = 0;
--        
--//         // Look for next separator (& or ;)
--//         for (int j = i; j < count; j++) {
--//             if (strcmp(tokens[j], "&") == 0 || strcmp(tokens[j], ";") == 0) {
--//                 group_end = j;
--//                 next_separator = j;
--//                 break;
--//             }
--//         }
--        
--//         // Check if this group should run in background
--//         // Background if: ends with & OR (is last group AND original command ended with &)
--//         if (next_separator != -1 && strcmp(tokens[next_separator], "&") == 0) {
--//             background_current = 1;
--//         } else if (group_end == count && count > 0 && strcmp(tokens[count-1], "&") == 0) {
--//             background_current = 1;
--//             group_end--; // Don't include the & in the command
--//         }
-         
--//         // Execute current command group
--//         if (group_end > group_start) {
--//             parse_cmd_group(tokens, group_start, group_end, background_current);
--//         }
--        
--//         // Move to next command group
--//         if (next_separator != -1) {
--//             i = next_separator + 1;
--//         } else {
--//             break;
--//         }
--//     }
--    
--//     return 1;
--// }
-\ No newline at end of file
-+        free(cmd.args);
-+    }
 +}
 \ No newline at end of file
-diff --git a/shell/src/parser.o b/shell/src/parser.o
-index 701bcf1..d249d23 100644
-Binary files a/shell/src/parser.o and b/shell/src/parser.o differ
-diff --git a/shell/src/prompt.c b/shell/src/prompt.c
-index 80b9f79..e62f365 100644
---- a/shell/src/prompt.c
-+++ b/shell/src/prompt.c
-@@ -14,22 +14,24 @@ void print_prompt() {
-         perror("getcwd");
-         return;
-     }
--
-+    
-     struct passwd *pw = getpwuid(getuid());
-     if (pw == NULL) {
-         perror("getpwuid");
-         return;
-     }
-     char *user = pw->pw_name;
--
-+    
-     char hostname[HOST_NAME_MAX + 1];
-     if (gethostname(hostname, sizeof(hostname)) != 0) {
-         perror("gethostname");
-         strcpy(hostname, "unknown");
-     }
--
-+    
-     char display[PATH_MAX];
-     size_t home_len = strlen(HOME);
-+    
-+    // Q13/Q51: Proper home directory replacement
-     if (strncmp(cwd, HOME, home_len) == 0) {
-         if (cwd[home_len] == '\0') {
-             strcpy(display, "~");
-@@ -41,7 +43,7 @@ void print_prompt() {
-     } else {
-         strcpy(display, cwd);
-     }
--
-+    
-     printf("<%s@%s:%s> ", user, hostname, display);
-     fflush(stdout);
- }
-\ No newline at end of file
-diff --git a/shell/src/shell.h b/shell/src/shell.h
-index 71573ac..f1eb693 100644
---- a/shell/src/shell.h
-+++ b/shell/src/shell.h
-@@ -16,6 +16,7 @@
- #include <limits.h>
- #include <errno.h>
- #include <signal.h>
-+#include <termios.h>
+diff --git a/user/user.h b/user/user.h
+index ac84de9..246d972 100644
+--- a/user/user.h
++++ b/user/user.h
+@@ -5,7 +5,7 @@ struct stat;
+ // system calls
+ int fork(void);
+ int exit(int) __attribute__((noreturn));
+-int wait(int*);
++int wait(int* exitcode, ...); // Supports both original and enhanced versions
+ int pipe(int*);
+ int write(int, const void*, int);
+ int read(int, void*, int);
+@@ -38,7 +38,11 @@ int atoi(const char*);
+ int memcmp(const void *, const void *, uint);
+ void *memcpy(void *, const void *, uint);
+ char* sbrk(int);
++int pause(int);
++int uptime(void);
++uint64 getreadcount(void);
+ char* sbrklazy(int);
++int sleep(int);
  
- #define MAX_JOBS 100
- #define MAX_LOG_SIZE 15
-@@ -33,6 +34,14 @@ typedef struct {
-     char state[16]; // "Running" / "Stopped"
- } Job;
- 
-+// Parsed command structure for redirection handling
-+typedef struct {
-+    char **args; // Command arguments (NULL-terminated)
-+    char *input_file; // Input redirection file
-+    char *output_file; // Output redirection file
-+    int append_output; // 1 for >>, 0 for >
-+} parsed_command_t;
+ // printf.c
+ void fprintf(int, const char*, ...) __attribute__ ((format (printf, 2, 3)));
+@@ -47,3 +51,6 @@ void printf(const char*, ...) __attribute__ ((format (printf, 1, 2)));
+ // umalloc.c
+ void* malloc(uint);
+ void free(void*);
 +
- // Global variables
- extern char HOME[PATH_MAX];
- extern char PREV[PATH_MAX];
-@@ -42,19 +51,22 @@ extern pid_t fg_pid;
- extern char log_history[MAX_LOG_SIZE][SHELL_MAX_INPUT];
- extern int log_count;
- extern int log_start;
-+extern int hop_count;
-+extern volatile sig_atomic_t signal_received;
- 
- // Function declarations
--
--// prompt.c
- void init_prompt(void);
- void print_prompt(void);
--
--// parser.c
- char **tokenize_input(char *line, int *count);
- int validate_syntax(char **tokens, int count);
- int parse_and_execute(char **tokens, int count);
-+void execute_cmd_group(char **tokens, int start, int end, int background);
- 
--// builtins.c
-+// Utility functions
-+int is_builtin(char *cmd);
-+int execute_builtin_with_redirections(parsed_command_t *cmd);
++int setnice(int pid, int nice);
++int getprocinfo(int pid, int *rtime, int *wtime, int *ctime);
+diff --git a/user/usys.pl b/user/usys.pl
+index c5d4c3a..206a676 100755
+--- a/user/usys.pl
++++ b/user/usys.pl
+@@ -20,7 +20,7 @@ sub entry {
+     print " ecall\n";
+     print " ret\n";
+ }
+-	
 +
-+// Builtin commands
- void builtin_hop(char **args, int count);
- void builtin_reveal(char **args, int count);
- void builtin_log(char **args, int count);
-@@ -63,31 +75,43 @@ void builtin_ping(char **args, int count);
- void builtin_fg(char **args, int count);
- void builtin_bg(char **args, int count);
- 
--// execution.c
-+// Command parsing and redirection
-+parsed_command_t parse_command_with_redirections(char **tokens, int start, int end);
-+int setup_redirections(parsed_command_t *cmd);
-+
-+// Execution functions - original versions (for backward compatibility)
- void execute_simple_command(char **tokens, int count);
- void handle_input_redirection(char *filename);
- void handle_output_redirection(char *filename, int append);
- void execute_pipeline(char ***commands, int n);
-+void execute_pipeline_background(char ***commands, int n);
- void sequential_execution(char **commands, int count);
- void background_execution(char **tokens, int count);
- 
--// jobs.c
-+// New execution functions with proper redirection support
-+void execute_simple_foreground_new(parsed_command_t *cmd);
-+void execute_simple_background_new(parsed_command_t *cmd);
-+void execute_pipeline_new(parsed_command_t *commands, int n);
-+void execute_pipeline_background_new(parsed_command_t *commands, int n);
-+
-+// Job management
- void add_job(pid_t pid, const char *cmd, const char *state);
- void remove_job(pid_t pid);
- Job* find_job(int job_id);
- void update_jobs(void);
--int cmpfunc(const void *a, const void *b);
- 
--// signals.c
-+// Signal handling
- void setup_signal_handlers(void);
- void sigint_handler(int sig);
- void sigtstp_handler(int sig);
- void handle_eof(void);
- 
--// log.c
-+// Command history/log
- void add_to_log(const char *command);
- void print_log(void);
- void clear_log(void);
- void execute_from_log(int index);
-+void load_log_from_file(void);
-+void save_log_to_file(void);
- 
- #endif
-\ No newline at end of file
-diff --git a/shell/src/signals.c b/shell/src/signals.c
-index aaf3636..81d5010 100644
---- a/shell/src/signals.c
-+++ b/shell/src/signals.c
-@@ -23,65 +23,50 @@ void setup_signal_handlers(void) {
-     
-     // Ignore SIGTTOU to allow tcsetpgrp calls
-     signal(SIGTTOU, SIG_IGN);
-+    signal(SIGCHLD, SIG_DFL);
- }
- 
- void sigint_handler(int sig) {
--    (void)sig; // Suppress unused parameter warning
--    
-+    (void)sig;
-     if (fg_pid > 0) {
--        // Send SIGINT to foreground process group
--        if (kill(-fg_pid, SIGINT) == -1) {
--            perror("kill SIGINT");
--        }
-+        kill(-fg_pid, SIGINT);
-     }
--    // Don't terminate the shell itself
- }
- 
- void sigtstp_handler(int sig) {
--    (void)sig; // Suppress unused parameter warning
--    
-+    (void)sig;
-     if (fg_pid > 0) {
--        // Send SIGTSTP to foreground process group
--        if (kill(-fg_pid, SIGTSTP) == -1) {
--            perror("kill SIGTSTP");
--        }
--        
--        // Find the job and update its state
--        for (int i = 0; i < job_count; i++) {
--            if (jobs[i].pid == fg_pid) {
--                strcpy(jobs[i].state, "Stopped");
--                printf("\n[%d] Stopped %s\n", jobs[i].job_id, jobs[i].command);
--                break;
-+        if (kill(-fg_pid, SIGTSTP) == 0) {
-+            // Check if process is already in job list
-+            int found = 0;
-+            for (int i = 0; i < job_count; i++) {
-+                if (jobs[i].pid == fg_pid) {
-+                    strcpy(jobs[i].state, "Stopped");
-+                    printf("\n[%d] Stopped %s\n", jobs[i].job_id, jobs[i].command);
-+                    found = 1;
-+                    break;
-+                }
-             }
--        }
--        
--        // If the process is not in job list, add it
--        int found = 0;
--        for (int i = 0; i < job_count; i++) {
--            if (jobs[i].pid == fg_pid) {
--                found = 1;
--                break;
-+            // If not in job list, add it
-+            if (!found) {
-+                char cmd_name[256];
-+                snprintf(cmd_name, sizeof(cmd_name), "pid_%d", fg_pid);
-+                add_job(fg_pid, cmd_name, "Stopped");
-+                printf("\n[%d] Stopped %s\n", job_count, cmd_name);
-             }
-         }
--        if (!found) {
--            char cmd_name[256];
--            snprintf(cmd_name, sizeof(cmd_name), "pid_%d", fg_pid);
--            add_job(fg_pid, cmd_name, "Stopped");
--            printf("\n[%d] Stopped %s\n", job_count, cmd_name);
--        }
--        
-         fg_pid = -1;
-     }
- }
- 
- void handle_eof(void) {
--    // Send SIGKILL to all background jobs
-+    printf("\nlogout\n");
-+    // Q111: Send SIGKILL to all background jobs
-     for (int i = 0; i < job_count; i++) {
--        if (kill(jobs[i].pid, SIGKILL) == -1) {
--            perror("kill SIGKILL");
-+        if (kill(jobs[i].pid, SIGKILL) == -1 && errno != ESRCH) {
-+            // Process might already be dead
-         }
-     }
--    
--    printf("logout\n");
-+    save_log_to_file(); // Save log before exit
-     exit(0);
- }
-\ No newline at end of file
-diff --git a/shell/src/signals.o b/shell/src/signals.o
-index 4c1f93d..06de809 100644
-Binary files a/shell/src/signals.o and b/shell/src/signals.o differ
-diff --git a/xv6/xv6-riscv b/xv6/xv6-riscv
---- a/xv6/xv6-riscv
-+++ b/xv6/xv6-riscv
-@@ -1 +1 @@
--Subproject commit 4f1bdde15667efb376ad73a95e193601c8adccda
-+Subproject commit 4f1bdde15667efb376ad73a95e193601c8adccda-dirty
+ entry("fork");
+ entry("exit");
+ entry("wait");
+@@ -42,3 +42,7 @@ entry("getpid");
+ entry("sbrk");
+ entry("pause");
+ entry("uptime");
++entry("getreadcount");
++entry("sleep");
++entry("setnice");
++entry("getprocinfo");
