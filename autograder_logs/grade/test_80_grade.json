@@ -1,0 +1,14 @@
+{
+    "test_id": "test_80",
+    "section": "C.3",
+    "description": "Tests output redirection to a file in a non-existent directory.",
+    "passed": false,
+    "failure": {
+        "step_index": 0,
+        "command": "echo hello > non_existent_dir/file.txt",
+        "reason": "Mismatch at sequential line 0",
+        "expected": "Unable to create file for writing",
+        "actual": "output redirection: No such file or directory"
+    },
+    "score": 0.0
+}

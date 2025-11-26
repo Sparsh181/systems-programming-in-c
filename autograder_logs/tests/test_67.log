@@ -1,0 +1,103 @@
+{
+    "testcase": {
+        "section": "B.3",
+        "description": "Tests `log` commands on a fresh shell with no history to ensure they execute without error and produce no output.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "cmd": "log",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "cmd": "log purge",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "cmd": "log execute 1",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "cmd": "pwd",
+                "sequential_outputs": [
+                    {
+                        "text": "/app",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-20T05:00:51.048467+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:00:51.048678+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='log', sequential_outputs=[], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:00:51.105473+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:00:51.105597+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='log purge', sequential_outputs=[], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:00:53.883371+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:00:53.883707+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='log execute 1', sequential_outputs=[], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:00:53.943329+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:00:53.943494+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='pwd', sequential_outputs=[Line(text='/app', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:00:54.004684+05:30",
+            "type": "output",
+            "details": "/app"
+        },
+        {
+            "time": "2025-11-20T05:00:54.004825+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<osnuser@osntesting:~> log\n<osnuser@osntesting:~> log purge\n<osnuser@osntesting:~> log execute 1\n<osnuser@osntesting:~> pwd\n/app\r\n<osnuser@osntesting:~> ",
+    "py_log": "2025-11-20 05:00:51,042 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x78d080d6c080>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_14b7d2dda9c2445fb404d2437394f701', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmp654274k9:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 1347341\n    child_fd: 162\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f0173b3b80>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 05:00:51,048 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:51.048467+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:00:51,048 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:51.048678+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='log', sequential_outputs=[], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 05:00:51,105 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:51.105473+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:00:51,105 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:51.105597+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='log purge', sequential_outputs=[], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 05:00:53,883 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:53.883371+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:00:53,883 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:53.883707+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='log execute 1', sequential_outputs=[], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 05:00:53,943 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:53.943329+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:00:53,943 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:53.943494+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='pwd', sequential_outputs=[Line(text='/app', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 05:00:54,004 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:54.004684+05:30\",\n        \"type\": \"output\",\n        \"details\": \"/app\"\n    }\n2025-11-20 05:00:54,004 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:00:54.004825+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:00:54,233 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x78d080d6c080>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_14b7d2dda9c2445fb404d2437394f701', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmp654274k9:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<osnuser@osntesting:~> '\n    match: <re.Match object; span=(0, 23), match='<osnuser@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 1347341\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f0173b3b80>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 05:00:54,240 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - INFO - Cleaned up temp_dir: /tmp/tmp654274k9\n"
+}

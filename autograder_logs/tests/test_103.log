@@ -1,0 +1,118 @@
+{
+    "testcase": {
+        "section": "D.2",
+        "description": "Tests a sequential command followed by a background command, ensuring the first part waits and the second does not.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "cmd": "echo sequential part ; sleep 1 &",
+                "sequential_outputs": [
+                    {
+                        "text": "sequential part",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [
+                    {
+                        "text": "\\\\[1\\\\] \\\\d+",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "cmd": "sleep 0.9",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [],
+                "ignore_output": true,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "cmd": "echo check cleanup",
+                "sequential_outputs": [
+                    {
+                        "text": "check cleanup",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [
+                    {
+                        "text": "sleep with pid \\\\d+ exited normally",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 3.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-20T05:06:25.113060+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:06:25.113727+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='echo sequential part ; sleep 1 &', sequential_outputs=[Line(text='sequential part', is_re=False, negative_match=False)], nonsequential_outputs=[Line(text='\\\\\\\\[1\\\\\\\\] \\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:06:25.170725+05:30",
+            "type": "output",
+            "details": "sequential part"
+        },
+        {
+            "time": "2025-11-20T05:06:25.170857+05:30",
+            "type": "output",
+            "details": "[1] 29"
+        },
+        {
+            "time": "2025-11-20T05:06:25.170935+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:06:25.171005+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='sleep 0.9', sequential_outputs=[], nonsequential_outputs=[], ignore_output=True, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:06:28.449351+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-20T05:06:28.449536+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, cmd='echo check cleanup', sequential_outputs=[Line(text='check cleanup', is_re=False, negative_match=False)], nonsequential_outputs=[Line(text='sleep with pid \\\\\\\\d+ exited normally', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-20T05:06:28.506548+05:30",
+            "type": "output",
+            "details": "check cleanup"
+        },
+        {
+            "time": "2025-11-20T05:06:28.506673+05:30",
+            "type": "output",
+            "details": "sleep 1 with pid 29 exited normally"
+        },
+        {
+            "time": "2025-11-20T05:06:28.506757+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<osnuser@osntesting:~> echo sequential part ; sleep 1 &\nsequential part\r\n[1] 29\r\n<osnuser@osntesting:~> sleep 0.9\n<osnuser@osntesting:~> echo check cleanup\ncheck cleanup\r\nsleep 1 with pid 29 exited normally\r\n<osnuser@osntesting:~> ",
+    "py_log": "2025-11-20 05:06:22,226 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x78d05c598110>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_c0cb233875874382b3f638101a66dcf9', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpted7n5md:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 2959375\n    child_fd: 161\n    closed: False\n    timeout: 3.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f014e2b580>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 05:06:25,113 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:25.113060+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:06:25,113 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:25.113727+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='echo sequential part ; sleep 1 &', sequential_outputs=[Line(text='sequential part', is_re=False, negative_match=False)], nonsequential_outputs=[Line(text='\\\\\\\\\\\\\\\\[1\\\\\\\\\\\\\\\\] \\\\\\\\\\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 05:06:25,170 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:25.170725+05:30\",\n        \"type\": \"output\",\n        \"details\": \"sequential part\"\n    }\n2025-11-20 05:06:25,170 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:25.170857+05:30\",\n        \"type\": \"output\",\n        \"details\": \"[1] 29\"\n    }\n2025-11-20 05:06:25,170 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:25.170935+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:06:25,171 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:25.171005+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='sleep 0.9', sequential_outputs=[], nonsequential_outputs=[], ignore_output=True, cwd_after=None)\"\n    }\n2025-11-20 05:06:28,449 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:28.449351+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:06:28,449 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:28.449536+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, cmd='echo check cleanup', sequential_outputs=[Line(text='check cleanup', is_re=False, negative_match=False)], nonsequential_outputs=[Line(text='sleep with pid \\\\\\\\\\\\\\\\d+ exited normally', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-20 05:06:28,506 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:28.506548+05:30\",\n        \"type\": \"output\",\n        \"details\": \"check cleanup\"\n    }\n2025-11-20 05:06:28,506 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:28.506673+05:30\",\n        \"type\": \"output\",\n        \"details\": \"sleep 1 with pid 29 exited normally\"\n    }\n2025-11-20 05:06:28,506 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-20T05:06:28.506757+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-20 05:06:28,851 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x78d05c598110>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_c0cb233875874382b3f638101a66dcf9', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmpted7n5md:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<osnuser@osntesting:~> '\n    match: <re.Match object; span=(0, 23), match='<osnuser@osntesting:~> '>\n    match_index: 0\n    exitstatus: 129\n    flag_eof: False\n    pid: 2959375\n    child_fd: -1\n    closed: True\n    timeout: 3.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x78f014e2b580>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-20 05:06:28,851 - tester.1cb6ea5e-fd48-4c8c-8d5c-c1ec8acfc492 - INFO - Cleaned up temp_dir: /tmp/tmpted7n5md\n"
+}
