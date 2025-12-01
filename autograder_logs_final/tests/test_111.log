@@ -1,0 +1,184 @@
+{
+    "testcase": {
+        "section": "E.1",
+        "description": "Checks if activities correctly lists multiple running background processes in lexicographical order.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "sleep 2 &",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [
+                    {
+                        "text": "\\\\[1\\\\] \\\\d+",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "cat > meow.txt &",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [
+                    {
+                        "text": "\\\\[2\\\\] \\\\d+",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [],
+                "ignore_output": true,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "wc &",
+                "sequential_outputs": [],
+                "nonsequential_outputs": [
+                    {
+                        "text": "\\\\[3\\\\] \\\\d+",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "ignore_output": false,
+                "cwd_after": null
+            },
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "activities",
+                "sequential_outputs": [
+                    {
+                        "text": "\\\\[\\\\d+\\\\] : (cat|cat\\\\s>\\\\smeow.txt) - Stopped",
+                        "is_re": true,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "\\\\[\\\\d+\\\\] : (sleep|sleep\\\\s2) - Running",
+                        "is_re": true,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "\\\\[\\\\d+\\\\] : wc - Stopped",
+                        "is_re": true,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": false
+    },
+    "events": [
+        {
+            "time": "2025-11-30T15:12:27.556953+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T15:12:27.557215+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='sleep 2 &', sequential_outputs=[], nonsequential_outputs=[Line(text='\\\\\\\\[1\\\\\\\\] \\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T15:12:27.608844+05:30",
+            "type": "output",
+            "details": "[1] 28"
+        },
+        {
+            "time": "2025-11-30T15:12:27.609130+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T15:12:27.609305+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='cat > meow.txt &', sequential_outputs=[], nonsequential_outputs=[Line(text='\\\\\\\\[2\\\\\\\\] \\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T15:12:27.660491+05:30",
+            "type": "output",
+            "details": "[2] 29"
+        },
+        {
+            "time": "2025-11-30T15:12:27.660850+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T15:12:27.660933+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='', sequential_outputs=[], nonsequential_outputs=[], ignore_output=True, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T15:12:27.711661+05:30",
+            "type": "output",
+            "details": "cat with pid 29 exited normally"
+        },
+        {
+            "time": "2025-11-30T15:12:27.711778+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T15:12:27.711854+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='wc &', sequential_outputs=[], nonsequential_outputs=[Line(text='\\\\\\\\[3\\\\\\\\] \\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T15:12:27.762977+05:30",
+            "type": "output",
+            "details": "[2] 30"
+        },
+        {
+            "time": "2025-11-30T15:12:27.763217+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T15:12:27.763367+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='activities', sequential_outputs=[Line(text='\\\\\\\\[\\\\\\\\d+\\\\\\\\] : (cat|cat\\\\\\\\s>\\\\\\\\smeow.txt) - Stopped', is_re=True, negative_match=False), Line(text='\\\\\\\\[\\\\\\\\d+\\\\\\\\] : (sleep|sleep\\\\\\\\s2) - Running', is_re=True, negative_match=False), Line(text='\\\\\\\\[\\\\\\\\d+\\\\\\\\] : wc - Stopped', is_re=True, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T15:12:27.813831+05:30",
+            "type": "output",
+            "details": "      0       0       0"
+        },
+        {
+            "time": "2025-11-30T15:12:27.814687+05:30",
+            "type": "output",
+            "details": "wc with pid 30 exited normally"
+        },
+        {
+            "time": "2025-11-30T15:12:27.814777+05:30",
+            "type": "output",
+            "details": "[28] : sleep 2 - Running"
+        },
+        {
+            "time": "2025-11-30T15:12:27.814831+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<osnuser@osntesting:~> sleep 2 &\n[1] 28\r\n<osnuser@osntesting:~> cat > meow.txt &\n[2] 29\r\n<osnuser@osntesting:~> \ncat with pid 29 exited normally\r\n<osnuser@osntesting:~> wc &\n[2] 30\r\n<osnuser@osntesting:~> activities\n      0       0       0\r\nwc with pid 30 exited normally\r\n[28] : sleep 2 - Running\r\n<osnuser@osntesting:~> ",
+    "py_log": "2025-11-30 15:12:26,837 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x70b0542d7d10>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_73437b03b3a740d2b402708ea77d03d6', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmp2ks7bly5:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 1119221\n    child_fd: 30\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x70b0543168c0>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 15:12:27,557 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.556953+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 15:12:27,557 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.557215+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='sleep 2 &', sequential_outputs=[], nonsequential_outputs=[Line(text='\\\\\\\\\\\\\\\\[1\\\\\\\\\\\\\\\\] \\\\\\\\\\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 15:12:27,608 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.608844+05:30\",\n        \"type\": \"output\",\n        \"details\": \"[1] 28\"\n    }\n2025-11-30 15:12:27,609 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.609130+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 15:12:27,609 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.609305+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='cat > meow.txt &', sequential_outputs=[], nonsequential_outputs=[Line(text='\\\\\\\\\\\\\\\\[2\\\\\\\\\\\\\\\\] \\\\\\\\\\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 15:12:27,660 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.660491+05:30\",\n        \"type\": \"output\",\n        \"details\": \"[2] 29\"\n    }\n2025-11-30 15:12:27,660 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.660850+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 15:12:27,660 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.660933+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='', sequential_outputs=[], nonsequential_outputs=[], ignore_output=True, cwd_after=None)\"\n    }\n2025-11-30 15:12:27,711 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.711661+05:30\",\n        \"type\": \"output\",\n        \"details\": \"cat with pid 29 exited normally\"\n    }\n2025-11-30 15:12:27,711 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.711778+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 15:12:27,711 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.711854+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='wc &', sequential_outputs=[], nonsequential_outputs=[Line(text='\\\\\\\\\\\\\\\\[3\\\\\\\\\\\\\\\\] \\\\\\\\\\\\\\\\d+', is_re=True, negative_match=False)], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 15:12:27,763 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.762977+05:30\",\n        \"type\": \"output\",\n        \"details\": \"[2] 30\"\n    }\n2025-11-30 15:12:27,763 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.763217+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 15:12:27,763 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.763367+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='activities', sequential_outputs=[Line(text='\\\\\\\\\\\\\\\\[\\\\\\\\\\\\\\\\d+\\\\\\\\\\\\\\\\] : (cat|cat\\\\\\\\\\\\\\\\s>\\\\\\\\\\\\\\\\smeow.txt) - Stopped', is_re=True, negative_match=False), Line(text='\\\\\\\\\\\\\\\\[\\\\\\\\\\\\\\\\d+\\\\\\\\\\\\\\\\] : (sleep|sleep\\\\\\\\\\\\\\\\s2) - Running', is_re=True, negative_match=False), Line(text='\\\\\\\\\\\\\\\\[\\\\\\\\\\\\\\\\d+\\\\\\\\\\\\\\\\] : wc - Stopped', is_re=True, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 15:12:27,813 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.813831+05:30\",\n        \"type\": \"output\",\n        \"details\": \"      0       0       0\"\n    }\n2025-11-30 15:12:27,814 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.814687+05:30\",\n        \"type\": \"output\",\n        \"details\": \"wc with pid 30 exited normally\"\n    }\n2025-11-30 15:12:27,814 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.814777+05:30\",\n        \"type\": \"output\",\n        \"details\": \"[28] : sleep 2 - Running\"\n    }\n2025-11-30 15:12:27,814 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T15:12:27.814831+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 15:12:28,684 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - WARNING - Failed to remove container tester_73437b03b3a740d2b402708ea77d03d6: 409 Client Error for http+docker://localhost/v1.51/containers/9282f37131c1f63965a0b36c48ab7055bc353bb1daa4d29407292cf9e1829631?v=False&link=False&force=True: Conflict (\"removal of container 9282f37131c1f63965a0b36c48ab7055bc353bb1daa4d29407292cf9e1829631 is already in progress\")\n2025-11-30 15:12:28,684 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x70b0542d7d10>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_73437b03b3a740d2b402708ea77d03d6', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmp2ks7bly5:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<osnuser@osntesting:~> '\n    match: <re.Match object; span=(0, 23), match='<osnuser@osntesting:~> '>\n    match_index: 0\n    exitstatus: None\n    flag_eof: False\n    pid: 1119221\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x70b0543168c0>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 15:12:28,685 - tester.795661fc-8d94-4127-9ab1-f134f3b7c41b - INFO - Cleaned up temp_dir: /tmp/tmp2ks7bly5\n"
+}

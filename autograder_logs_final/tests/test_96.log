@@ -1,0 +1,100 @@
+{
+    "testcase": {
+        "section": "D.1",
+        "description": "Tests basic sequential execution with two simple commands.",
+        "cmds": [
+            {
+                "expect_exit": false,
+                "skip_prompt_check": false,
+                "cmd": "ls -1 test ; pwd",
+                "sequential_outputs": [
+                    {
+                        "text": "file4.txt",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "file5.txt",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "folder1",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "folder2",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "folder3",
+                        "is_re": false,
+                        "negative_match": false
+                    },
+                    {
+                        "text": "/app",
+                        "is_re": false,
+                        "negative_match": false
+                    }
+                ],
+                "nonsequential_outputs": [],
+                "ignore_output": false,
+                "cwd_after": null
+            }
+        ],
+        "timeout": 2.0,
+        "strict_prompt": false,
+        "requires_test_folder": true
+    },
+    "events": [
+        {
+            "time": "2025-11-30T05:31:18.780780+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        },
+        {
+            "time": "2025-11-30T05:31:18.781179+05:30",
+            "type": "input",
+            "details": "GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='ls -1 test ; pwd', sequential_outputs=[Line(text='file4.txt', is_re=False, negative_match=False), Line(text='file5.txt', is_re=False, negative_match=False), Line(text='folder1', is_re=False, negative_match=False), Line(text='folder2', is_re=False, negative_match=False), Line(text='folder3', is_re=False, negative_match=False), Line(text='/app', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)"
+        },
+        {
+            "time": "2025-11-30T05:31:18.834174+05:30",
+            "type": "output",
+            "details": "file4.txt"
+        },
+        {
+            "time": "2025-11-30T05:31:18.834481+05:30",
+            "type": "output",
+            "details": "file5.txt"
+        },
+        {
+            "time": "2025-11-30T05:31:18.834582+05:30",
+            "type": "output",
+            "details": "folder1"
+        },
+        {
+            "time": "2025-11-30T05:31:18.834678+05:30",
+            "type": "output",
+            "details": "folder2"
+        },
+        {
+            "time": "2025-11-30T05:31:18.834758+05:30",
+            "type": "output",
+            "details": "folder3"
+        },
+        {
+            "time": "2025-11-30T05:31:18.835092+05:30",
+            "type": "output",
+            "details": "/app"
+        },
+        {
+            "time": "2025-11-30T05:31:18.835365+05:30",
+            "type": "output",
+            "details": "<osnuser@osntesting:~> "
+        }
+    ],
+    "raw_log": "##### START RAW OUTPUT #####\n<osnuser@osntesting:~> ls -1 test ; pwd\nfile4.txt\r\nfile5.txt\r\nfolder1\r\nfolder2\r\nfolder3\r\n/app\r\n<osnuser@osntesting:~> ",
+    "py_log": "2025-11-30 05:31:17,941 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - INFO - Spawned child:\n    <pexpect.pty_spawn.spawn object at 0x7984fa621220>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_4e3b85eb88b5463cadb87bbea3420762', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmp4jsss68x:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: None\n    match: None\n    match_index: None\n    exitstatus: None\n    flag_eof: False\n    pid: 3017838\n    child_fd: 214\n    closed: False\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x79851bf21300>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 05:31:18,780 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.780780+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 05:31:18,781 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.781179+05:30\",\n        \"type\": \"input\",\n        \"details\": \"GenericCmd(expect_exit=False, skip_prompt_check=False, cmd='ls -1 test ; pwd', sequential_outputs=[Line(text='file4.txt', is_re=False, negative_match=False), Line(text='file5.txt', is_re=False, negative_match=False), Line(text='folder1', is_re=False, negative_match=False), Line(text='folder2', is_re=False, negative_match=False), Line(text='folder3', is_re=False, negative_match=False), Line(text='/app', is_re=False, negative_match=False)], nonsequential_outputs=[], ignore_output=False, cwd_after=None)\"\n    }\n2025-11-30 05:31:18,834 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.834174+05:30\",\n        \"type\": \"output\",\n        \"details\": \"file4.txt\"\n    }\n2025-11-30 05:31:18,834 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.834481+05:30\",\n        \"type\": \"output\",\n        \"details\": \"file5.txt\"\n    }\n2025-11-30 05:31:18,834 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.834582+05:30\",\n        \"type\": \"output\",\n        \"details\": \"folder1\"\n    }\n2025-11-30 05:31:18,834 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.834678+05:30\",\n        \"type\": \"output\",\n        \"details\": \"folder2\"\n    }\n2025-11-30 05:31:18,834 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.834758+05:30\",\n        \"type\": \"output\",\n        \"details\": \"folder3\"\n    }\n2025-11-30 05:31:18,835 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.835092+05:30\",\n        \"type\": \"output\",\n        \"details\": \"/app\"\n    }\n2025-11-30 05:31:18,835 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - DEBUG - Received event:\n    {\n        \"time\": \"2025-11-30T05:31:18.835365+05:30\",\n        \"type\": \"output\",\n        \"details\": \"<osnuser@osntesting:~> \"\n    }\n2025-11-30 05:31:19,406 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - WARNING - Failed to remove container tester_4e3b85eb88b5463cadb87bbea3420762: 409 Client Error for http+docker://localhost/v1.51/containers/7617cb68c0a5ba59a7c617b714099c867a37be086a834d56796a4a607c19966c?v=False&link=False&force=True: Conflict (\"removal of container 7617cb68c0a5ba59a7c617b714099c867a37be086a834d56796a4a607c19966c is already in progress\")\n2025-11-30 05:31:19,406 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - INFO - Finished running testcase. Child info at exit:\n    <pexpect.pty_spawn.spawn object at 0x7984fa621220>\n    command: /usr/bin/docker\n    args: [b'/usr/bin/docker', b'run', b'--name', b'tester_4e3b85eb88b5463cadb87bbea3420762', b'-i', b'-t', b'--rm', b'--init', b'-h', b'osntesting', b'-v', b'/tmp/tmp4jsss68x:/app', b'-w', b'/app', b'shell_tester:latest', b'/app/shell.out']\n    buffer (last 100 chars): ''\n    before (last 100 chars): ''\n    after: '<osnuser@osntesting:~> '\n    match: <re.Match object; span=(0, 23), match='<osnuser@osntesting:~> '>\n    match_index: 0\n    exitstatus: None\n    flag_eof: False\n    pid: 3017838\n    child_fd: -1\n    closed: True\n    timeout: 2.0\n    delimiter: <class 'pexpect.exceptions.EOF'>\n    logfile: <tester.FlexibleIO object at 0x79851bf21300>\n    logfile_read: None\n    logfile_send: None\n    maxread: 2000\n    ignorecase: False\n    searchwindowsize: None\n    delaybeforesend: 0.05\n    delayafterclose: 0.1\n    delayafterterminate: 0.1\n2025-11-30 05:31:19,407 - tester.4ed057ec-6b20-4165-9b6c-220a29c2d497 - INFO - Cleaned up temp_dir: /tmp/tmp4jsss68x\n"
+}

@@ -1,0 +1,14 @@
+{
+    "test_id": "test_111",
+    "section": "E.1",
+    "description": "Checks if activities correctly lists multiple running background processes in lexicographical order.",
+    "passed": false,
+    "failure": {
+        "step_index": 3,
+        "command": "wc &",
+        "reason": "Missing required non-sequential output: '\\\\[3\\\\] \\\\d+'",
+        "expected": null,
+        "actual": "[2] 30"
+    },
+    "score": 0.0
+}

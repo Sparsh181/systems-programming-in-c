@@ -1,0 +1,14 @@
+{
+    "test_id": "test_54",
+    "section": "B.2",
+    "description": "Tests that reveal lists files in lexicographical (ASCII) order.",
+    "passed": false,
+    "failure": {
+        "step_index": 4,
+        "command": "reveal",
+        "reason": "Incorrect number of output lines for sequential check.",
+        "expected": 1,
+        "actual": 4
+    },
+    "score": 0.0
+}
