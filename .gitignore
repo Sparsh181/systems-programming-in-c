@@ -1,0 +1,15 @@
+# Build artifacts
+*.o
+shell/shell.out
+networking/server
+networking/client
+
+# Runtime files
+.shell_history
+*.log
+received_*
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

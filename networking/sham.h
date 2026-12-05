@@ -22,6 +22,8 @@
 #define RECV_BUFFER_SIZE 65536
 #define TIMEOUT_SECONDS 1
 #define MAX_RETRIES 3
+#define DATA_MAX_RETRIES 20   // retransmissions per data packet before giving up
+#define MAX_ADVERTISED_WINDOW 65535  // window_size is a 16-bit field
 
 // Flag definitions
 #define SYN_FLAG 0x1
@@ -79,6 +81,7 @@ struct sham_connection {
     uint32_t ack_num;
     uint32_t last_byte_sent;
     uint32_t last_byte_acked;
+    int dup_ack_count;         // duplicate ACKs seen (fast retransmit)
     
     // Flow control
     uint16_t send_window_size;
@@ -132,5 +135,6 @@ char *calculate_md5(const char *filename);
 void handle_timeout(struct sham_connection *conn);
 void process_ack(struct sham_connection *conn, uint32_t ack_num, uint16_t window);
 int has_unacked_data(struct sham_connection *conn);
+int sham_flush(struct sham_connection *conn);
 
 #endif // SHAM_H

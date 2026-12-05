@@ -26,7 +26,7 @@ Used a virtual runtime (vruntime) to track process execution time
 Processes with the smallest vruntime are selected to run next
 Implemented dynamic time slices based on nice values and process count
 Added process weight calculations based on nice values
-Used a red-black tree data structure to efficiently sort processes by vruntime
+Selected the next process with a linear scan of the process table for the smallest vruntime (simple and fast enough for xv6's 64-process table; a red-black tree, as in Linux, would make this O(log n))
 Performance Comparison
 To compare the performance of these three scheduling policies, we set up a benchmark with multiple processes with varying CPU and I/O requirements and measured their waiting and turnaround times. All tests were performed with processes restricted to a single CPU core.
 

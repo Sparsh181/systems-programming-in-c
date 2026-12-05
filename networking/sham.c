@@ -10,9 +10,10 @@ void init_connection(struct sham_connection *conn, int sockfd, double loss_rate)
     conn->sockfd = sockfd;
     conn->state = STATE_CLOSED;
     conn->loss_rate = loss_rate;
-    conn->recv_window_size = RECV_BUFFER_SIZE;
-    conn->advertised_window = RECV_BUFFER_SIZE;
-    conn->send_window_size = DEFAULT_WINDOW_SIZE;
+    // Windows are in bytes; clamp to what the 16-bit header field can carry
+    conn->recv_window_size = RECV_BUFFER_SIZE > MAX_ADVERTISED_WINDOW ? MAX_ADVERTISED_WINDOW : RECV_BUFFER_SIZE;
+    conn->advertised_window = conn->recv_window_size;
+    conn->send_window_size = DEFAULT_WINDOW_SIZE * MAX_PAYLOAD_SIZE;
     
     // Check for logging environment variable
     char *log_env = getenv("RUDP_LOG");
@@ -356,6 +357,43 @@ int sham_accept(struct sham_connection *server_conn, struct sham_connection *cli
     return -1; // Handshake failed
 }
 
+// Bytes allowed in flight: our window, capped by the receiver's advertised window.
+// A zero advertisement still lets one segment through so the window can reopen.
+static uint32_t effective_window(struct sham_connection *conn) {
+    uint32_t window = DEFAULT_WINDOW_SIZE * MAX_PAYLOAD_SIZE;
+    if (conn->send_window_size < window) window = conn->send_window_size;
+    if (window < MAX_PAYLOAD_SIZE) window = MAX_PAYLOAD_SIZE;
+    return window;
+}
+
+static int free_window_slot(struct sham_connection *conn) {
+    for (int i = 0; i < DEFAULT_WINDOW_SIZE; i++) {
+        if (conn->send_window[i].acked) return i;
+    }
+    return -1;
+}
+
+// Wait up to timeout_us for an ACK, then run the retransmission timer.
+static void wait_for_ack(struct sham_connection *conn, long timeout_us) {
+    struct sham_packet ack_packet;
+    fd_set read_fds;
+    struct timeval timeout = {0, timeout_us};
+    
+    FD_ZERO(&read_fds);
+    FD_SET(conn->sockfd, &read_fds);
+    
+    if (select(conn->sockfd + 1, &read_fds, NULL, NULL, &timeout) > 0) {
+        if (receive_packet(conn, &ack_packet) > 0) {
+            uint16_t flags = ntohs(ack_packet.header.flags);
+            if (flags & ACK_FLAG) {
+                process_ack(conn, ntohl(ack_packet.header.ack_num),
+                            ntohs(ack_packet.header.window_size));
+            }
+        }
+    }
+    handle_timeout(conn);
+}
+
 int sham_send_data(struct sham_connection *conn, const char *data, size_t len) {
     if (conn->state != STATE_ESTABLISHED) {
         return -1;
@@ -364,26 +402,18 @@ int sham_send_data(struct sham_connection *conn, const char *data, size_t len) {
     size_t bytes_sent = 0;
     
     while (bytes_sent < len) {
-        // Check flow control
-        while (conn->last_byte_sent - conn->last_byte_acked >= conn->send_window_size * MAX_PAYLOAD_SIZE) {
-            // Wait for ACKs
-            struct sham_packet ack_packet;
-            fd_set read_fds;
-            struct timeval timeout = {0, 100000}; // 100ms
-            
-            FD_ZERO(&read_fds);
-            FD_SET(conn->sockfd, &read_fds);
-            
-            if (select(conn->sockfd + 1, &read_fds, NULL, NULL, &timeout) > 0) {
-                if (receive_packet(conn, &ack_packet) > 0) {
-                    uint16_t flags = ntohs(ack_packet.header.flags);
-                    if (flags & ACK_FLAG) {
-                        uint32_t ack_num = ntohl(ack_packet.header.ack_num);
-                        uint16_t window = ntohs(ack_packet.header.window_size);
-                        process_ack(conn, ack_num, window);
-                    }
-                }
+        // Flow control: in-flight bytes are limited by our sliding window
+        // (DEFAULT_WINDOW_SIZE packets) and by the receiver's advertised window.
+        while (conn->last_byte_sent - conn->last_byte_acked >= effective_window(conn) ||
+               free_window_slot(conn) < 0) {
+            int alive = 0;
+            for (int i = 0; i < DEFAULT_WINDOW_SIZE; i++) {
+                if (!conn->send_window[i].acked && conn->send_window[i].retries < DATA_MAX_RETRIES) alive = 1;
             }
+            if (!alive && has_unacked_data(conn)) {
+                return -1; // peer unreachable: retransmissions exhausted
+            }
+            wait_for_ack(conn, 100000); // 100ms, retransmits on timeout
         }
         
         size_t chunk_size = (len - bytes_sent > MAX_PAYLOAD_SIZE) ? MAX_PAYLOAD_SIZE : (len - bytes_sent);
@@ -394,6 +424,14 @@ int sham_send_data(struct sham_connection *conn, const char *data, size_t len) {
         if (send_packet(conn, &data_packet) < 0) {
             return -1;
         }
+        
+        // Keep a copy for retransmission until it is acknowledged
+        struct window_entry *entry = &conn->send_window[free_window_slot(conn)];
+        entry->packet = data_packet;
+        entry->packet.payload_size = chunk_size;
+        gettimeofday(&entry->timestamp, NULL);
+        entry->retries = 0;
+        entry->acked = 0;
         
         conn->seq_num += chunk_size;
         conn->last_byte_sent += chunk_size;
@@ -444,17 +482,63 @@ int sham_receive_data(struct sham_connection *conn, char *buffer, size_t buffer_
 }
 
 void process_ack(struct sham_connection *conn, uint32_t ack_num, uint16_t window) {
-    if (ack_num > conn->last_byte_acked) {
+    // Cumulative ACK; compare with wrap-around-safe sequence arithmetic
+    if ((int32_t)(ack_num - conn->last_byte_acked) > 0 &&
+        (int32_t)(ack_num - conn->last_byte_sent) <= 0) {
         conn->last_byte_acked = ack_num;
         conn->send_window_size = window;
+        log_event(conn, "RCV ACK=%u", ack_num);
         log_event(conn, "FLOW WIN UPDATE=%u", window);
+        
+        conn->dup_ack_count = 0;
+        
+        // Release every buffered segment that is fully covered by this ACK
+        for (int i = 0; i < DEFAULT_WINDOW_SIZE; i++) {
+            struct window_entry *entry = &conn->send_window[i];
+            if (!entry->acked) {
+                uint32_t end = ntohl(entry->packet.header.seq_num) + entry->packet.payload_size;
+                if ((int32_t)(ack_num - end) >= 0) {
+                    entry->acked = 1;
+                }
+            }
+        }
+    } else if (ack_num == conn->last_byte_acked && conn->last_byte_sent != conn->last_byte_acked) {
+        // Duplicate ACK: after 3, fast-retransmit the missing segment without waiting for the timer
+        if (++conn->dup_ack_count == 3) {
+            for (int i = 0; i < DEFAULT_WINDOW_SIZE; i++) {
+                struct window_entry *entry = &conn->send_window[i];
+                if (!entry->acked && ntohl(entry->packet.header.seq_num) == ack_num) {
+                    log_event(conn, "FAST RETX DATA SEQ=%u LEN=%zu", ack_num, entry->packet.payload_size);
+                    send_packet(conn, &entry->packet);
+                    gettimeofday(&entry->timestamp, NULL);
+                    break;
+                }
+            }
+            conn->dup_ack_count = 0;
+        }
     }
+}
+
+// Block until all sent data is acknowledged (or retransmissions give up).
+int sham_flush(struct sham_connection *conn) {
+    while (has_unacked_data(conn)) {
+        int alive = 0;
+        for (int i = 0; i < DEFAULT_WINDOW_SIZE; i++) {
+            if (!conn->send_window[i].acked && conn->send_window[i].retries < DATA_MAX_RETRIES) alive = 1;
+        }
+        if (!alive) return -1;
+        wait_for_ack(conn, 100000);
+    }
+    return 0;
 }
 
 int sham_close(struct sham_connection *conn) {
     if (conn->state != STATE_ESTABLISHED) {
         return -1;
     }
+    
+    // Make sure all data has been delivered before tearing down
+    sham_flush(conn);
     
     // Send FIN
     struct sham_packet fin_packet = create_packet(conn->seq_num, conn->ack_num, FIN_FLAG,
@@ -529,7 +613,7 @@ void handle_timeout(struct sham_connection *conn) {
                 uint32_t seq = ntohl(entry->packet.header.seq_num);
                 log_event(conn, "TIMEOUT SEQ=%u", seq);
                 
-                if (entry->retries < MAX_RETRIES) {
+                if (entry->retries < DATA_MAX_RETRIES) {
                     log_event(conn, "RETX DATA SEQ=%u LEN=%zu", seq, entry->packet.payload_size);
                     send_packet(conn, &entry->packet);
                     entry->retries++;
